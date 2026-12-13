@@ -2,37 +2,39 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cut">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#111214">
 <title>Bouncer</title>
 <style>
   :root {
-    --bg: #111214; --card: #1b1c20; --line: #2a2c31; --text: #ecedef; --dim: #8b8e96;
+    --bg: #111214; --card: #1b1c20; --line: #2a2c31; --text: #ecedef; --dim: #8b8e96; --faint: #4a4d55;
     --accent: #ff8a3d; --ok: #5cc98a; --err: #ff6b6b;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
     font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-  main { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 16px 170px; }
+  main { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 20px) 16px 260px; }
   h1 { font-size: 28px; margin: 0 0 4px; letter-spacing: -0.02em; }
   .sub { color: var(--dim); font-size: 14px; margin-bottom: 20px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
   label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
-  input { width: 100%; font: inherit; color: var(--text); background: #0d0e10; border: 1px solid var(--line);
+  input[type=text], input:not([type]) { width: 100%; font: inherit; color: var(--text); background: #0d0e10; border: 1px solid var(--line);
     border-radius: 10px; padding: 10px 12px; }
   button { font: inherit; border: 0; border-radius: 10px; padding: 10px 16px; cursor: pointer;
     background: var(--accent); color: #1a0f05; font-weight: 600; }
   button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); font-weight: 500; }
   .row { display: flex; gap: 8px; align-items: center; }
-  .row > input { flex: 1; }
+  .row > input { flex: 1; min-width: 0; }
   .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
   .status { font-size: 13px; color: var(--dim); margin: 8px 0 16px; min-height: 18px; }
   .status.err { color: var(--err); }
   .status.ok { color: var(--ok); }
   .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
   .toolbar button:first-child { flex: 1; }
+
+  /* projecten */
   ul.projects { list-style: none; margin: 0; padding: 0; }
   .proj { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
   .proj.playing { border-color: var(--accent); }
@@ -43,33 +45,61 @@
   .pname { font-weight: 600; }
   .pmeta { color: var(--dim); font-size: 13px; }
   .badge { font-size: 11px; font-weight: 700; color: #1a0f05; background: var(--accent); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; }
-  .versions { display: none; border-top: 1px solid var(--line); }
-  .proj.open .versions { display: block; }
-  .ver { display: flex; justify-content: space-between; gap: 10px; padding: 9px 14px 9px 64px; font-size: 14px; cursor: pointer; }
+  .openn { color: var(--accent); }
+  .body { display: none; border-top: 1px solid var(--line); padding: 4px 0 8px; }
+  .proj.open .body { display: block; }
+  .sect { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); padding: 10px 14px 4px; display: flex; justify-content: space-between; }
+  .sect button { background: none; color: var(--dim); padding: 0; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+  .ver { display: flex; justify-content: space-between; gap: 10px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
   .ver:hover { background: #222429; }
   .ver .vdate { color: var(--dim); white-space: nowrap; }
   .ver.cur { color: var(--accent); }
-  .player { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(22,23,26,.92);
+
+  /* notities */
+  .note { display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px; }
+  .note input[type=checkbox] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--ok); }
+  .tpill { flex: none; font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--accent); background: rgba(255,138,61,.12);
+    border-radius: 6px; padding: 5px 6px; cursor: pointer; }
+  .ntext { flex: 1; min-width: 0; font-size: 15px; word-wrap: break-word; cursor: text; }
+  .ntext[contenteditable=true] { outline: 1px solid var(--line); border-radius: 6px; padding: 0 4px; }
+  .nver { display: block; color: var(--dim); font-size: 12px; }
+  .note.done .ntext { color: var(--dim); text-decoration: line-through; }
+  .note.done .tpill { color: var(--dim); background: #26282d; }
+  .ndel { background: none; color: var(--faint); padding: 0 4px; font-size: 16px; line-height: 1.2; }
+  .ndel:hover { color: var(--err); }
+  .empty { color: var(--dim); font-size: 14px; padding: 4px 14px 8px; }
+
+  /* speler */
+  .player { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(22,23,26,.94);
     backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line);
-    padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px); }
-  .player .inner { max-width: 640px; margin: 0 auto; }
+    padding: 12px 16px calc(env(safe-area-inset-bottom) + 10px); }
+  .player .inner { max-width: 680px; margin: 0 auto; }
+  .ptop { display: flex; gap: 10px; align-items: center; }
+  .ptop > div { flex: 1; min-width: 0; }
   .ptitle { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pfile { color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seek { width: 100%; margin: 10px 0 4px; accent-color: var(--accent); }
+  #addnote { padding: 8px 12px; font-size: 14px; flex: none; }
+  .wave { position: relative; height: 64px; margin: 10px 0 2px; cursor: pointer; touch-action: none; }
+  .wave canvas { width: 100%; height: 100%; display: block; }
+  .wave .wmsg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 12px; pointer-events: none; }
   .times { display: flex; justify-content: space-between; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .ctrls { display: flex; justify-content: center; gap: 18px; margin-top: 6px; }
+  .ctrls { display: flex; justify-content: center; gap: 18px; margin-top: 2px; }
   .ctrls button { background: transparent; color: var(--text); font-size: 22px; padding: 4px 10px; }
+  .composer { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+  .composer .tpill { cursor: default; }
+  .composer input { flex: 1; min-width: 0; }
+  .composer button { padding: 9px 14px; }
   .hidden { display: none !important; }
   details { margin-top: 18px; color: var(--dim); font-size: 13px; }
   details pre { white-space: pre-wrap; font-size: 11px; background: #0d0e10; padding: 10px; border-radius: 8px; max-height: 240px; overflow: auto; }
+  .sync { font-size: 12px; color: var(--dim); }
 </style>
 </head>
 <body>
 <main>
   <h1>Bouncer</h1>
-  <div class="sub" id="sub">Fase 0 — Dropbox-koppeling en afspelen</div>
+  <div class="sub" id="sub">Review-app voor je bounces</div>
 
-  <!-- Stap 1: app key + inloggen -->
   <section id="setup" class="card hidden">
     <label for="appkey">Dropbox App key</label>
     <div class="row">
@@ -81,7 +111,6 @@
 
   <div class="status" id="status"></div>
 
-  <!-- Stap 2: lijst -->
   <section id="lib" class="hidden">
     <div class="toolbar">
       <button id="playall">▶︎ Speel alle laatste versies</button>
@@ -89,7 +118,8 @@
     </div>
     <ul class="projects" id="projects"></ul>
     <details>
-      <summary>Technische info</summary>
+      <summary>Technische info <span class="sync" id="sync"></span></summary>
+      <div class="hint">Sneltoetsen op de Mac: spatie = afspelen/pauze, N = notitie, ← → = 5 s.</div>
       <div class="row" style="margin:10px 0">
         <button class="ghost" id="logout">Ontkoppel Dropbox</button>
       </div>
@@ -98,14 +128,20 @@
   </section>
 </main>
 
-<!-- Speler -->
 <div class="player hidden" id="player">
   <div class="inner">
-    <div class="ptitle" id="ptitle"></div>
-    <div class="pfile" id="pfile"></div>
-    <input type="range" class="seek" id="seek" min="0" max="1000" value="0">
+    <div class="ptop">
+      <div><div class="ptitle" id="ptitle"></div><div class="pfile" id="pfile"></div></div>
+      <button id="addnote" title="Notitie op dit moment (N)">＋ Notitie</button>
+    </div>
+    <div class="wave" id="wave"><canvas id="cv"></canvas><div class="wmsg" id="wmsg"></div></div>
     <div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
-    <div class="ctrls">
+    <div class="composer hidden" id="composer">
+      <span class="tpill" id="ctime">0:00</span>
+      <input id="ctext" placeholder="Wat moet er anders?" enterkeyhint="done" autocomplete="off">
+      <button id="csave">Bewaar</button>
+    </div>
+    <div class="ctrls" id="ctrls">
       <button id="prev" aria-label="Vorige">⏮</button>
       <button id="back" aria-label="15 s terug">↺15</button>
       <button id="pp" aria-label="Afspelen/pauze">▶︎</button>
@@ -118,30 +154,36 @@
 
 <script>
 "use strict";
-// ---------- Instellingen ----------
+// ================= Instellingen =================
 const DEFAULT_PATH = "/CUT_ Studio Dropbox/3. SEB/00 Bounces";
 const AUDIO_RE = /\.(wav|aiff?|mp3|m4a|aac|flac)$/i;
 const PLAY_PREF = ["m4a", "mp3", "aac", "flac", "wav", "aif", "aiff"]; // licht eerst, WAV is archief
+const PEAK_N = 1200;                                                     // punten per waveform
 const REDIRECT = location.origin + location.pathname;
 const DEMO = new URLSearchParams(location.search).has("demo");
+const NS = DEMO ? "bouncer.demo." : "bouncer.";
 const LS = {
-  get: k => localStorage.getItem("bouncer." + k),
-  set: (k, v) => v == null ? localStorage.removeItem("bouncer." + k) : localStorage.setItem("bouncer." + k, v),
+  get: k => localStorage.getItem(NS + k),
+  set: (k, v) => v == null ? localStorage.removeItem(NS + k) : localStorage.setItem(NS + k, v),
+  json: (k, d) => { try { return JSON.parse(localStorage.getItem(NS + k)) ?? d; } catch (e) { return d; } },
 };
 const $ = id => document.getElementById(id);
 const dbg = [];
-function log(...a) { const s = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "); dbg.push(new Date().toLocaleTimeString() + "  " + s); $("debug").textContent = dbg.slice(-80).join("\n"); console.log(s); }
+function log(...a) { const s = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "); dbg.push(new Date().toLocaleTimeString() + "  " + s); $("debug").textContent = dbg.slice(-100).join("\n"); console.log(s); }
 function status(msg, kind) { const el = $("status"); el.textContent = msg || ""; el.className = "status" + (kind ? " " + kind : ""); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const mmss = s => isFinite(s) && s >= 0 ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
 
-// ---------- iOS: afspelen als media (ook met stil-schakelaar en scherm uit) ----------
+// iOS: afspelen als media (ook met stil-schakelaar en scherm uit)
 try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
 
-// ---------- Projectnaam uit bestandsnaam ----------
+// ================= Projectnaam uit bestandsnaam =================
 const NOISE = new Set(["demo","v","version","versie","mix","master","bounce","final","dub","edit","wip","sample","export","rough","bnc"]);
-function stem(name) { return name.replace(/\.[^.]+$/, ""); }
+const stem = n => n.replace(/\.[^.]+$/, "");
+const ext = n => (n.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase();
 function projectName(file) {
-  let s = stem(file).replace(/\s*\(\d+\)$/, "");                                   // "naam (1)"
-  s = s.replace(/[ _-]*(19|20)\d\d[-_. ]?\d\d[-_. ]?\d\d([ _-]?\d{4})?/g, "");      // datums
+  let s = stem(file).replace(/\s*\(\d+\)$/, "");
+  s = s.replace(/[ _-]*(19|20)\d\d[-_. ]?\d\d[-_. ]?\d\d([ _-]?\d{4})?/g, "");
   const t = s.trim().split(/[ _]+/);
   while (t.length > 1) {
     const w = t[t.length - 1].toLowerCase();
@@ -150,7 +192,6 @@ function projectName(file) {
   return t.join(" ");
 }
 function groupFiles(entries) {
-  // 1) WAV/MP3 met dezelfde naam = één versie
   const versions = new Map();
   for (const e of entries) {
     const k = stem(e.name).toLowerCase();
@@ -163,23 +204,23 @@ function groupFiles(entries) {
     v.files.sort((a, b) => PLAY_PREF.indexOf(ext(a.name)) - PLAY_PREF.indexOf(ext(b.name)));
     v.play = v.files[0];
     v.formats = v.files.map(f => ext(f.name).toUpperCase()).join(" + ");
+    v.key = v.stem.toLowerCase();
   }
-  // 2) versies → projecten
   const projects = new Map();
   for (const v of versions.values()) {
     const name = projectName(v.stem), key = name.toLowerCase();
-    if (!projects.has(key)) projects.set(key, { name, versions: [] });
+    if (!projects.has(key)) projects.set(key, { name, key, versions: [] });
     projects.get(key).versions.push(v);
+    v.pkey = key;
   }
   const list = [...projects.values()];
   for (const p of list) { p.versions.sort((a, b) => b.time - a.time); p.latest = p.versions[0]; }
   list.sort((a, b) => b.latest.time - a.latest.time);
   return list;
 }
-function ext(n) { return (n.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase(); }
 
-// ---------- Dropbox OAuth (PKCE, geen server) ----------
-function b64url(bytes) { return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+// ================= Dropbox =================
+const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 async function startLogin() {
   const key = $("appkey").value.trim();
   if (!key) { status("Vul eerst de App key in.", "err"); return; }
@@ -206,7 +247,6 @@ async function finishLogin(params) {
   sessionStorage.removeItem("bouncer.pkce");
   LS.set("refresh", j.refresh_token);
   token = { access: j.access_token, until: Date.now() + (j.expires_in - 60) * 1000 };
-  log("ingelogd, account", j.account_id);
 }
 let token = null;
 async function accessToken() {
@@ -220,25 +260,36 @@ async function accessToken() {
 }
 async function api(endpoint, body) {
   const r = await fetch("https://api.dropboxapi.com/2/" + endpoint, { method: "POST",
-    headers: { Authorization: "Bearer " + await accessToken(), "Content-Type": "application/json" },
-    body: JSON.stringify(body) });
+    headers: { Authorization: "Bearer " + await accessToken(), "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const text = await r.text();
   let j; try { j = JSON.parse(text); } catch (e) { j = { error_summary: text }; }
   if (!r.ok) { const err = new Error(j.error_summary || ("HTTP " + r.status)); err.data = j; err.status = r.status; throw err; }
   return j;
 }
-
-// ---------- Map vinden en lezen ----------
+// Dropbox-API-Arg moet ASCII zijn
+const argHeader = o => JSON.stringify(o).replace(/[\u007f-￿]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+async function dbxDownload(path) {           // → Response of null als het bestand niet bestaat
+  const r = await fetch("https://content.dropboxapi.com/2/files/download", { method: "POST",
+    headers: { Authorization: "Bearer " + await accessToken(), "Dropbox-API-Arg": argHeader({ path }) } });
+  if (r.status === 409) return null;
+  if (!r.ok) throw new Error("Download mislukt (" + r.status + ")");
+  return r;
+}
+async function dbxUpload(path, text) {
+  const r = await fetch("https://content.dropboxapi.com/2/files/upload", { method: "POST",
+    headers: { Authorization: "Bearer " + await accessToken(), "Content-Type": "application/octet-stream",
+      "Dropbox-API-Arg": argHeader({ path, mode: "overwrite", mute: true }) }, body: text });
+  if (!r.ok) throw new Error("Opslaan in Dropbox mislukt (" + r.status + ")");
+  return r.json();
+}
 async function findFolder() {
   const known = LS.get("path") || DEFAULT_PATH;
   try {
     const m = await api("files/get_metadata", { path: known });
-    if (m[".tag"] === "folder") { log("map gevonden:", m.path_display); return m.path_display; }
+    if (m[".tag"] === "folder") return m.path_display;
   } catch (e) { log("map niet op", known, "→", e.message); }
-  // terugval: zoeken op naam
   const s = await api("files/search_v2", { query: "00 Bounces", options: { file_categories: ["folder"], max_results: 20 } });
   const hits = s.matches.map(m => m.metadata.metadata).filter(m => m[".tag"] === "folder" && m.name === "00 Bounces");
-  log("zoekresultaten:", hits.map(h => h.path_display));
   if (!hits.length) throw new Error("Map '00 Bounces' niet gevonden in je Dropbox.");
   return hits[0].path_display;
 }
@@ -249,14 +300,208 @@ async function listAudio(path) {
   return all.filter(e => e[".tag"] === "file" && AUDIO_RE.test(e.name));
 }
 async function tempLink(file) {
+  if (DEMO) return file._link;
   if (file._link && Date.now() < file._linkUntil) return file._link;
   const r = await api("files/get_temporary_link", { path: file.path_lower });
-  file._link = r.link; file._linkUntil = Date.now() + 3.5 * 3600 * 1000; // link is 4 uur geldig
+  file._link = r.link; file._linkUntil = Date.now() + 3.5 * 3600 * 1000;
   return r.link;
 }
 
-// ---------- Weergave ----------
+// ================= Gedeelde data in Dropbox (.bouncer) =================
+// notes.json: { notes: { id: {id, p, v, t, text, done, u, del} } }   peaks.json: { key: {n, dur, d(base64)} }
+let root = null;
+const store = {
+  notes: LS.json("notes", {}),
+  peaks: LS.json("peaks", {}),
+};
+const dirty = { notes: false, peaks: false };
+function mergeNotes(a, b) {
+  const out = { ...a };
+  for (const [id, n] of Object.entries(b || {})) if (!out[id] || (n.u || 0) > (out[id].u || 0)) out[id] = n;
+  return out;
+}
+async function pullShared() {
+  if (DEMO || !root) return;
+  for (const kind of ["notes", "peaks"]) {
+    try {
+      const r = await dbxDownload(root + "/.bouncer/" + kind + ".json");
+      if (!r) continue;
+      const j = await r.json();
+      store[kind] = kind === "notes" ? mergeNotes(store[kind], j.notes) : { ...j.peaks, ...store[kind] };
+      LS.set(kind, JSON.stringify(store[kind]));
+    } catch (e) { log("ophalen", kind, e.message); }
+  }
+}
+let syncTimer = null, syncing = false;
+function scheduleSync(kind) {
+  dirty[kind] = true;
+  LS.set(kind, JSON.stringify(store[kind]));
+  $("sync").textContent = "· nog niet bewaard";
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushShared, 1200);
+}
+async function pushShared() {
+  if (DEMO || !root) { $("sync").textContent = DEMO ? "· demo: alleen lokaal" : ""; return; }
+  if (syncing) { syncTimer = setTimeout(pushShared, 800); return; }
+  syncing = true;
+  let kind = null;
+  try {
+    for (kind of ["notes", "peaks"]) {
+      if (!dirty[kind]) continue;
+      dirty[kind] = false;
+      const path = root + "/.bouncer/" + kind + ".json";
+      const r = await dbxDownload(path);                       // eerst samenvoegen met wat een ander apparaat bewaarde
+      if (r) {
+        const j = await r.json();
+        store[kind] = kind === "notes" ? mergeNotes(store[kind], j.notes) : { ...j.peaks, ...store[kind] };
+      }
+      await dbxUpload(path, JSON.stringify(kind === "notes" ? { notes: store.notes } : { peaks: store.peaks }));
+      LS.set(kind, JSON.stringify(store[kind]));
+    }
+    $("sync").textContent = "· bewaard in Dropbox " + new Date().toLocaleTimeString().slice(0, 5);
+  } catch (e) {
+    if (kind) dirty[kind] = true; log("sync", e.message);
+    $("sync").textContent = "· bewaren mislukt, probeer later opnieuw";
+    syncTimer = setTimeout(pushShared, 15000);
+  } finally { syncing = false; }
+}
+window.addEventListener("online", () => pushShared());
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && (dirty.notes || dirty.peaks)) pushShared(); });
+
+// ================= Notities =================
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function notesFor(pkey) {
+  return Object.values(store.notes).filter(n => n.p === pkey && !n.del).sort((a, b) => a.t - b.t);
+}
+function addNote(v, t, text) {
+  const n = { id: newId(), p: v.pkey, v: v.key, vs: v.stem, t: Math.round(t * 10) / 10, text, done: false, u: Date.now() };
+  store.notes[n.id] = n; scheduleSync("notes");
+  return n;
+}
+function updNote(id, patch) {
+  const n = store.notes[id]; if (!n) return;
+  Object.assign(n, patch, { u: Date.now() }); scheduleSync("notes");
+}
+
+// ================= Waveform (piekwaarden) =================
+function peakKey(v) { return (v.play.content_hash || v.play.rev || v.key).slice(0, 20); }
+const encPeaks = a => btoa(String.fromCharCode(...a));
+const decPeaks = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const peakJobs = new Map();
+function getPeaks(v) {
+  const k = peakKey(v), have = store.peaks[k];
+  if (have) return Promise.resolve({ peaks: decPeaks(have.d), dur: have.dur });
+  if (peakJobs.has(k)) return peakJobs.get(k);
+  const job = (async () => {
+    const t0 = performance.now();
+    const res = await computePeaks(v.play);
+    const q = new Uint8Array(PEAK_N);
+    for (let i = 0; i < PEAK_N; i++) q[i] = Math.min(255, Math.round(res.peaks[i] * 255));
+    store.peaks[k] = { n: PEAK_N, dur: Math.round(res.dur * 100) / 100, d: encPeaks(q) };
+    scheduleSync("peaks");
+    log("waveform", v.stem, Math.round(performance.now() - t0) + " ms");
+    return { peaks: q, dur: res.dur };
+  })();
+  peakJobs.set(k, job);
+  job.catch(() => peakJobs.delete(k));
+  return job;
+}
+async function fetchAudio(file) {
+  if (DEMO) return fetch(file._link);
+  try {                                      // tijdelijke link is het snelst
+    const r = await fetch(await tempLink(file));
+    if (r.ok) return r;
+  } catch (e) { log("link-fetch faalt, via API", e.message); }
+  return dbxDownload(file.path_lower);
+}
+async function computePeaks(file) {
+  const resp = await fetchAudio(file);
+  if (/^wav$/i.test(ext(file.name)) && resp.body && resp.body.getReader) {
+    try { return await peaksFromWavStream(resp, PEAK_N); }
+    catch (e) { log("WAV-lezer faalt, terugval", e.message); return peaksDecode(await (await fetchAudio(file)).arrayBuffer()); }
+  }
+  return peaksDecode(await resp.arrayBuffer());
+}
+// Streamt een WAV en berekent pieken zonder het hele bestand in het geheugen te houden.
+async function peaksFromWavStream(resp, N) {
+  const reader = resp.body.getReader();
+  const peaks = new Float32Array(N);
+  let head = new Uint8Array(0), started = false, carry = new Uint8Array(0);
+  let kind, bps, ch, align, rate, totalFrames, dataLeft, frame = 0, stride = 1;
+  const cat = (a, b) => { const o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+  const tag = (u, p) => String.fromCharCode(u[p], u[p + 1], u[p + 2], u[p + 3]);
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    let chunk = value;
+    if (!started) {
+      head = cat(head, chunk);
+      if (head.length < 12) continue;
+      if (tag(head, 0) !== "RIFF" || tag(head, 8) !== "WAVE") throw new Error("geen RIFF/WAVE");
+      const dv = new DataView(head.buffer);
+      let p = 12, dataStart = -1, dataSize = 0;
+      while (p + 8 <= head.length) {
+        const id = tag(head, p), size = dv.getUint32(p + 4, true);
+        if (id === "fmt ") {
+          if (p + 8 + size > head.length) break;
+          let fmt = dv.getUint16(p + 8, true);
+          ch = dv.getUint16(p + 10, true); rate = dv.getUint32(p + 12, true);
+          align = dv.getUint16(p + 20, true); bps = dv.getUint16(p + 22, true);
+          if (fmt === 0xFFFE && size >= 26) fmt = dv.getUint16(p + 32, true);
+          kind = fmt === 3 ? "f" + bps : "i" + bps;
+        } else if (id === "data") { dataStart = p + 8; dataSize = size; break; }
+        p += 8 + size + (size & 1);
+      }
+      if (dataStart < 0) { if (head.length > 4e6) throw new Error("geen data-blok"); continue; }
+      if (!["i16", "i24", "i32", "f32", "f64"].includes(kind)) throw new Error("WAV-formaat " + kind);
+      const total = +resp.headers.get("content-length") || 0;
+      if (!dataSize || dataSize === 0xFFFFFFFF) dataSize = Math.max(0, total - dataStart);
+      dataLeft = dataSize; totalFrames = Math.max(1, Math.floor(dataSize / align));
+      stride = Math.max(1, Math.floor(totalFrames / (N * 600)));            // genoeg punten voor een nette piek
+      chunk = head.subarray(dataStart); started = true; head = null;
+    }
+    if (dataLeft <= 0) continue;
+    if (chunk.length > dataLeft) chunk = chunk.subarray(0, dataLeft);
+    dataLeft -= chunk.length;
+    const data = carry.length ? cat(carry, chunk) : chunk;
+    const usable = data.length - (data.length % align);
+    const dv = new DataView(data.buffer, data.byteOffset, usable);
+    const nF = usable / align, sb = bps / 8;
+    for (let i = (stride - (frame % stride)) % stride; i < nF; i += stride) {
+      let m = 0;
+      for (let c = 0; c < ch && c < 2; c++) {
+        const o = i * align + c * sb; let s;
+        if (kind === "i16") s = dv.getInt16(o, true) / 32768;
+        else if (kind === "i24") { let x = data[o] | (data[o + 1] << 8) | (data[o + 2] << 16); if (x & 0x800000) x -= 0x1000000; s = x / 8388608; }
+        else if (kind === "i32") s = dv.getInt32(o, true) / 2147483648;
+        else if (kind === "f32") s = dv.getFloat32(o, true);
+        else s = dv.getFloat64(o, true);
+        if (s < 0) s = -s; if (s > m) m = s;
+      }
+      const b = Math.min(N - 1, ((frame + i) * N / totalFrames) | 0);
+      if (m > peaks[b]) peaks[b] = m;
+    }
+    frame += nF;
+    carry = data.slice(usable);
+  }
+  if (!started) throw new Error("leeg bestand");
+  return { peaks, dur: totalFrames / rate };
+}
+async function peaksDecode(buf) {
+  const ctx = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+  const ab = await new Promise((ok, no) => { const p = ctx.decodeAudioData(buf, ok, no); if (p && p.catch) p.catch(no); });
+  const peaks = new Float32Array(PEAK_N), len = ab.length, stride = Math.max(1, Math.floor(len / (PEAK_N * 600)));
+  for (let c = 0; c < Math.min(2, ab.numberOfChannels); c++) {
+    const d = ab.getChannelData(c);
+    for (let i = 0; i < len; i += stride) { const b = Math.min(PEAK_N - 1, (i * PEAK_N / len) | 0), s = Math.abs(d[i]); if (s > peaks[b]) peaks[b] = s; }
+  }
+  return { peaks, dur: ab.duration };
+}
+
+// ================= Weergave =================
 let projects = [];
+const openProjects = new Set();
+const showDone = new Set();
 const fmtDate = t => new Date(t).toLocaleString("nl-NL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 function ago(t) {
   const m = (Date.now() - t) / 60000;
@@ -268,80 +513,195 @@ function render() {
   const ul = $("projects"); ul.innerHTML = "";
   projects.forEach((p, pi) => {
     const li = document.createElement("li");
-    li.className = "proj"; li.dataset.pi = pi;
+    li.className = "proj" + (openProjects.has(p.key) ? " open" : "");
+    li.dataset.pi = pi;
     const fresh = Date.now() - p.latest.time < 3 * 86400000;
+    const ns = notesFor(p.key), open = ns.filter(n => !n.done), done = ns.filter(n => n.done);
+    const noteHtml = n => {
+      const otherVer = n.v !== p.latest.key;
+      return `<div class="note${n.done ? " done" : ""}" data-id="${n.id}">
+        <input type="checkbox" ${n.done ? "checked" : ""} aria-label="Afvinken">
+        <span class="tpill" title="Speel vanaf hier">${mmss(n.t)}</span>
+        <span class="ntext">${esc(n.text)}${otherVer ? `<span class="nver">bij ${esc(n.vs || n.v)}</span>` : ""}</span>
+        <button class="ndel" title="Verwijder">×</button></div>`;
+    };
     li.innerHTML = `
       <div class="phead">
         <button class="play" aria-label="Speel ${esc(p.name)}">▶︎</button>
         <div style="flex:1;min-width:0">
           <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">nieuw</span>' : ""}</div>
-          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""} · ${p.latest.formats}</div>
+          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}</div>
         </div>
       </div>
-      <div class="versions">${p.versions.map((v, vi) => `
-        <div class="ver" data-vi="${vi}"><span>${esc(v.stem)}</span><span class="vdate">${fmtDate(v.time)} · ${v.formats}</span></div>`).join("")}
+      <div class="body">
+        <div class="sect"><span>Notities</span>${done.length ? `<button class="tdone">${showDone.has(p.key) ? "verberg" : "toon"} ${done.length} afgevinkt</button>` : ""}</div>
+        ${open.length ? open.map(noteHtml).join("") : `<div class="empty">Nog geen open notities. Speel af en tik op ＋ Notitie.</div>`}
+        ${showDone.has(p.key) ? done.map(noteHtml).join("") : ""}
+        <div class="sect"><span>Versies</span></div>
+        ${p.versions.map((v, vi) => `<div class="ver" data-vi="${vi}"><span>${esc(v.stem)}</span><span class="vdate">${fmtDate(v.time)} · ${v.formats}</span></div>`).join("")}
       </div>`;
-    li.querySelector(".play").onclick = ev => { ev.stopPropagation(); playQueue(projects.map(x => x.latest), pi); };
-    li.querySelector(".phead").onclick = () => li.classList.toggle("open");
+    li.querySelector(".play").onclick = ev => {
+      ev.stopPropagation();
+      if (queue[qi] && p.versions.includes(queue[qi])) { audio.paused ? audio.play() : audio.pause(); return; }
+      playQueue(projects.map(x => x.latest), pi);
+    };
+    li.querySelector(".phead").onclick = () => { openProjects.has(p.key) ? openProjects.delete(p.key) : openProjects.add(p.key); li.classList.toggle("open"); };
     li.querySelectorAll(".ver").forEach(el => el.onclick = () => playQueue([p.versions[+el.dataset.vi]], 0));
+    const td = li.querySelector(".tdone");
+    if (td) td.onclick = () => { showDone.has(p.key) ? showDone.delete(p.key) : showDone.add(p.key); render(); };
+    li.querySelectorAll(".note").forEach(el => {
+      const id = el.dataset.id, n = store.notes[id];
+      el.querySelector("input").onchange = e => { updNote(id, { done: e.target.checked }); render(); drawWave(); };
+      el.querySelector(".tpill").onclick = () => playNote(p, n);
+      el.querySelector(".ndel").onclick = () => { if (confirm("Notitie verwijderen?\n\n" + n.text)) { updNote(id, { del: true }); render(); drawWave(); } };
+      const tx = el.querySelector(".ntext");
+      tx.ondblclick = () => editNote(tx, id);
+      if (matchMedia("(hover: none)").matches) tx.onclick = () => editNote(tx, id);
+    });
     ul.appendChild(li);
   });
   markPlaying();
 }
-function esc(s) { return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function editNote(el, id) {
+  if (el.isContentEditable) return;
+  el.textContent = store.notes[id].text; el.contentEditable = "true"; el.focus();
+  const end = save => { el.contentEditable = "false"; const t = el.textContent.trim(); if (save && t && t !== store.notes[id].text) updNote(id, { text: t }); render(); };
+  el.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); end(true); } if (e.key === "Escape") end(false); };
+  el.onblur = () => end(true);
+}
+async function playNote(p, n) {
+  const v = p.versions.find(x => x.key === n.v) || p.latest;
+  const at = Math.max(0, n.t - 2);
+  if (queue[qi] !== v) { queue = [v]; qi = 0; await loadCurrent(false); }
+  const go = () => { audio.currentTime = at; audio.play(); };
+  if (audio.readyState >= 1) go(); else audio.addEventListener("loadedmetadata", go, { once: true });
+}
 
-// ---------- Speler ----------
+// ================= Speler =================
 const audio = $("audio");
-let queue = [], qi = 0;
+let queue = [], qi = 0, wave = null;
 async function playQueue(list, start) { queue = list; qi = start; await loadCurrent(true); }
+function curProject() { const v = queue[qi]; return v && projects.find(p => p.key === v.pkey); }
 async function loadCurrent(autoplay) {
   const v = queue[qi]; if (!v) return;
-  const proj = projects.find(p => p.versions.includes(v));
+  const proj = curProject();
   $("player").classList.remove("hidden");
   $("ptitle").textContent = proj ? proj.name : v.stem;
-  $("pfile").textContent = v.stem + " · " + v.play.name.split(".").pop().toUpperCase() + " · " + fmtDate(v.time);
+  $("pfile").textContent = v.stem + " · " + ext(v.play.name).toUpperCase() + " · " + fmtDate(v.time);
+  closeComposer();
   markPlaying();
+  wave = null; drawWave();
   try {
-    audio.src = DEMO ? v.play._link : await tempLink(v.play);
-    if ("mediaSession" in navigator) {
+    audio.src = await tempLink(v.play);
+    if ("mediaSession" in navigator)
       navigator.mediaSession.metadata = new MediaMetadata({ title: proj ? proj.name : v.stem, artist: v.stem, album: "Bouncer" });
-    }
     if (autoplay) await audio.play();
   } catch (e) { status("Afspelen mislukt: " + e.message, "err"); log("afspelen", e.message); }
+  $("wmsg").textContent = store.peaks[peakKey(v)] ? "" : "waveform maken…";
+  getPeaks(v).then(w => { if (queue[qi] === v) { wave = w; $("wmsg").textContent = ""; drawWave(); } })
+    .catch(e => { log("waveform", e.message); if (queue[qi] === v) $("wmsg").textContent = "geen waveform (" + e.message + ")"; });
 }
 function markPlaying() {
   const v = queue[qi];
   document.querySelectorAll(".proj").forEach(li => {
-    const p = projects[+li.dataset.pi];
-    li.classList.toggle("playing", !!v && p.versions.includes(v));
-    li.querySelector(".play").textContent = (!!v && p.versions.includes(v) && !audio.paused) ? "❚❚" : "▶︎";
+    const p = projects[+li.dataset.pi], on = !!v && p.versions.includes(v);
+    li.classList.toggle("playing", on);
+    li.querySelector(".play").textContent = on && !audio.paused ? "❚❚" : "▶︎";
+    li.querySelectorAll(".ver").forEach(el => el.classList.toggle("cur", on && p.versions[+el.dataset.vi] === v));
   });
 }
 function next() { if (qi < queue.length - 1) { qi++; loadCurrent(true); } }
 function prev() { if (audio.currentTime > 3) audio.currentTime = 0; else if (qi > 0) { qi--; loadCurrent(true); } }
-const mmss = s => isFinite(s) ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
-audio.addEventListener("timeupdate", () => {
-  $("tcur").textContent = mmss(audio.currentTime); $("tdur").textContent = mmss(audio.duration);
-  if (!seeking && audio.duration) $("seek").value = Math.round(audio.currentTime / audio.duration * 1000);
-  if ("mediaSession" in navigator && audio.duration && navigator.mediaSession.setPositionState) {
-    try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: audio.currentTime, playbackRate: 1 }); } catch (e) {}
+const dur = () => audio.duration && isFinite(audio.duration) ? audio.duration : (wave ? wave.dur : 0);
+
+function drawWave() {
+  const cv = $("cv"), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (!r.width) return;
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
+  const d = dur(), pos = d ? audio.currentTime / d : 0, mid = H / 2 + 4 * dpr;
+  const css = getComputedStyle(document.documentElement);
+  const cAcc = css.getPropertyValue("--accent").trim(), cFaint = css.getPropertyValue("--faint").trim();
+  if (wave) {
+    const pk = wave.peaks; let max = 1; for (const x of pk) if (x > max) max = x;
+    const bw = Math.max(1, Math.round(2 * dpr)), gap = Math.max(1, Math.round(dpr)), n = Math.floor(W / (bw + gap));
+    for (let i = 0; i < n; i++) {
+      const a = Math.floor(i * pk.length / n), b = Math.max(a + 1, Math.floor((i + 1) * pk.length / n));
+      let m = 0; for (let j = a; j < b; j++) if (pk[j] > m) m = pk[j];
+      const h = Math.max(dpr, (m / max) * (H / 2 - 8 * dpr));
+      const x = i * (bw + gap);
+      g.fillStyle = x / W <= pos ? cAcc : cFaint;
+      g.fillRect(x, mid - h, bw, h * 2);
+    }
+  } else {
+    g.fillStyle = cFaint; g.fillRect(0, mid - dpr, W, 2 * dpr);
+    g.fillStyle = cAcc; g.fillRect(0, mid - dpr, W * pos, 2 * dpr);
   }
-});
-audio.addEventListener("play", () => { $("pp").textContent = "❚❚"; markPlaying(); });
-audio.addEventListener("pause", () => { $("pp").textContent = "▶︎"; markPlaying(); });
+  // notitie-markers (bovenrand): deze versie fel, andere versies vaag
+  const v = queue[qi];
+  if (v && d) for (const n of notesFor(v.pkey)) {
+    if (n.done) continue;
+    const x = Math.min(W - 3 * dpr, Math.max(3 * dpr, n.t / d * W));
+    g.globalAlpha = n.v === v.key ? 1 : 0.4;
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(x, 4 * dpr, 3 * dpr, 0, Math.PI * 2); g.fill();
+    g.fillRect(x - 0.5 * dpr, 4 * dpr, dpr, H - 8 * dpr);
+    g.globalAlpha = 1;
+  }
+  // afspeelkop
+  if (d) { g.fillStyle = "#fff"; g.fillRect(Math.round(pos * W) - dpr, 8 * dpr, 2 * dpr, H - 8 * dpr); }
+}
+let raf = 0;
+function tick() { drawWave(); raf = audio.paused ? 0 : requestAnimationFrame(tick); }
+audio.addEventListener("play", () => { $("pp").textContent = "❚❚"; markPlaying(); if (!raf) raf = requestAnimationFrame(tick); });
+audio.addEventListener("pause", () => { $("pp").textContent = "▶︎"; markPlaying(); drawWave(); });
 audio.addEventListener("ended", next);
+audio.addEventListener("loadedmetadata", drawWave);
+audio.addEventListener("timeupdate", () => {
+  $("tcur").textContent = mmss(audio.currentTime); $("tdur").textContent = mmss(dur());
+  if (document.hidden && "mediaSession" in navigator && navigator.mediaSession.setPositionState && dur()) {
+    try { navigator.mediaSession.setPositionState({ duration: dur(), position: Math.min(audio.currentTime, dur()), playbackRate: 1 }); } catch (e) {}
+  }
+  if (audio.paused) drawWave();
+});
 audio.addEventListener("error", () => {
-  // tijdelijke link verlopen? één keer opnieuw ophalen
   const v = queue[qi]; if (!v || DEMO || v.play._retried) return;
   v.play._retried = true; v.play._link = null; log("audiofout, nieuwe link"); loadCurrent(true);
 });
-let seeking = false;
-$("seek").addEventListener("input", () => { seeking = true; });
-$("seek").addEventListener("change", () => { if (audio.duration) audio.currentTime = $("seek").value / 1000 * audio.duration; seeking = false; });
+window.addEventListener("resize", drawWave);
+// klikken/slepen in de waveform = zoeken
+(() => {
+  const el = $("wave"); let drag = false;
+  const seekTo = e => { const r = el.getBoundingClientRect(), d = dur(); if (!d) return; audio.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d; drawWave(); };
+  el.addEventListener("pointerdown", e => { drag = true; el.setPointerCapture(e.pointerId); seekTo(e); });
+  el.addEventListener("pointermove", e => { if (drag) seekTo(e); });
+  el.addEventListener("pointerup", () => { drag = false; });
+  el.addEventListener("pointercancel", () => { drag = false; });
+})();
+
+// notitie toevoegen
+let pendingT = 0;
+function openComposer() {
+  const v = queue[qi]; if (!v) return;
+  pendingT = audio.currentTime;
+  $("ctime").textContent = mmss(pendingT);
+  $("composer").classList.remove("hidden"); $("ctrls").classList.add("hidden");
+  $("ctext").value = ""; $("ctext").focus();
+}
+function closeComposer() { $("composer").classList.add("hidden"); $("ctrls").classList.remove("hidden"); $("ctext").blur(); }
+function saveComposer() {
+  const v = queue[qi], text = $("ctext").value.trim();
+  if (v && text) { addNote(v, pendingT, text); openProjects.add(v.pkey); render(); drawWave(); }
+  closeComposer();
+}
+$("addnote").onclick = () => $("composer").classList.contains("hidden") ? openComposer() : closeComposer();
+$("csave").onclick = saveComposer;
+$("ctext").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveComposer(); } if (e.key === "Escape") closeComposer(); });
+
 $("pp").onclick = () => audio.paused ? audio.play() : audio.pause();
 $("next").onclick = next; $("prev").onclick = prev;
 $("back").onclick = () => audio.currentTime = Math.max(0, audio.currentTime - 15);
-$("fwd").onclick = () => audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 15);
+$("fwd").onclick = () => audio.currentTime = Math.min(dur(), audio.currentTime + 15);
 if ("mediaSession" in navigator) {
   const ms = navigator.mediaSession, set = (a, f) => { try { ms.setActionHandler(a, f); } catch (e) {} };
   set("play", () => audio.play()); set("pause", () => audio.pause());
@@ -351,19 +711,28 @@ if ("mediaSession" in navigator) {
   set("seekto", d => { audio.currentTime = d.seekTime; });
 }
 $("playall").onclick = () => projects.length && playQueue(projects.map(p => p.latest), 0);
+// sneltoetsen (Mac)
+document.addEventListener("keydown", e => {
+  const t = e.target; if (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName) || e.metaKey || e.ctrlKey) return;
+  if (!queue[qi]) return;
+  if (e.code === "Space") { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
+  else if (e.key === "n" || e.key === "N") { e.preventDefault(); openComposer(); }
+  else if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 5);
+  else if (e.key === "ArrowRight") audio.currentTime = Math.min(dur(), audio.currentTime + 5);
+});
 
-// ---------- Opstarten ----------
+// ================= Opstarten =================
 async function loadLibrary() {
   status("Bouncemap lezen…");
-  const path = await findFolder();
-  LS.set("path", path);
-  const files = await listAudio(path);
-  log(files.length + " audiobestanden in", path);
+  root = await findFolder();
+  LS.set("path", root);
+  const [files] = await Promise.all([listAudio(root), pullShared()]);
   projects = groupFiles(files);
   $("lib").classList.remove("hidden");
-  $("sub").textContent = path.split("/").slice(-2).join(" / ");
+  $("sub").textContent = root.split("/").slice(-2).join(" / ");
   render();
-  status(projects.length ? `${projects.length} projecten, ${files.length} bestanden` :
+  const open = Object.values(store.notes).filter(n => !n.del && !n.done).length;
+  status(projects.length ? `${projects.length} projecten · ${files.length} bestanden · ${open} open notities` :
     "De map is gevonden maar nog leeg. Exporteer een bounce naar 00 Bounces en tik ↻.", projects.length ? "ok" : "");
 }
 function showSetup() {
@@ -374,13 +743,18 @@ $("login").onclick = () => startLogin().catch(e => status(e.message, "err"));
 $("refresh").onclick = () => loadLibrary().catch(e => status(e.message, "err"));
 $("logout").onclick = () => { LS.set("refresh", null); LS.set("path", null); token = null; location.reload(); };
 
-function demoTone(freq, secs) { // kleine WAV voor ?demo
-  const sr = 22050, n = sr * secs, b = new DataView(new ArrayBuffer(44 + n * 2));
+function demoWav(freq, secs) {   // 24-bit stereo test-WAV met wisselend volume, om de WAV-lezer te testen
+  const sr = 22050, n = sr * secs, ch = 2, bps = 3, b = new DataView(new ArrayBuffer(44 + n * ch * bps));
   const w = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
-  w(0, "RIFF"); b.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true);
-  b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
-  w(36, "data"); b.setUint32(40, n * 2, true);
-  for (let i = 0; i < n; i++) b.setInt16(44 + i * 2, Math.sin(2 * Math.PI * freq * i / sr) * 8000 * Math.min(1, (n - i) / 2000), true);
+  w(0, "RIFF"); b.setUint32(4, 36 + n * ch * bps, true); w(8, "WAVEfmt "); b.setUint32(16, 16, true); b.setUint16(20, 1, true);
+  b.setUint16(22, ch, true); b.setUint32(24, sr, true); b.setUint32(28, sr * ch * bps, true); b.setUint16(32, ch * bps, true); b.setUint16(34, 24, true);
+  w(36, "data"); b.setUint32(40, n * ch * bps, true);
+  for (let i = 0; i < n; i++) {
+    const env = 0.15 + 0.85 * Math.abs(Math.sin(i / sr * 0.9)) * (0.5 + 0.5 * Math.sin(i / sr * 7));
+    let s = Math.round(Math.sin(2 * Math.PI * freq * i / sr) * env * 0.5 * 8388607);
+    if (s < 0) s += 0x1000000;
+    for (let c = 0; c < ch; c++) { const o = 44 + (i * ch + c) * bps; b.setUint8(o, s & 255); b.setUint8(o + 1, (s >> 8) & 255); b.setUint8(o + 2, (s >> 16) & 255); }
+  }
   return URL.createObjectURL(new Blob([b], { type: "audio/wav" }));
 }
 
@@ -391,12 +765,11 @@ function demoTone(freq, secs) { // kleine WAV voor ?demo
   }
   if (DEMO) {
     const now = Date.now(), H = 3600000;
-    const names = [["Allpass 3 2026-12-13 1610.wav", 2], ["Allpass 3 2026-12-13 1610.mp3", 2], ["Allpass 2.wav", 50],
-      ["ID Riff 3.wav", 5], ["ID Riff 3 V2 mix.mp3", 1], ["Collide 26 Demo.mp3", 300], ["Polyfreak 2 Demo.wav", 90],
-      ["Bohla Groove V11 Demo.mp3", 30], ["Bohla Groove V10 Demo.mp3", 200]];
-    const files = names.map(([name, h], i) => ({ name, client_modified: new Date(now - h * H).toISOString(), _link: demoTone(220 + i * 55, 6) }));
+    const names = [["Allpass 3 2026-12-13 1610.wav", 2], ["Allpass 2.wav", 50], ["ID Riff 3.wav", 5], ["ID Riff 3 V2 mix.wav", 1],
+      ["Collide 26 Demo.wav", 300], ["Bohla Groove V11 Demo.wav", 30], ["Bohla Groove V10 Demo.wav", 200]];
+    const files = names.map(([name, h], i) => ({ name, client_modified: new Date(now - h * H).toISOString(), _link: demoWav(110 + i * 55, 40), content_hash: "demo" + i }));
     projects = groupFiles(files);
-    $("lib").classList.remove("hidden"); $("sub").textContent = "Demo (nep-bestanden, testtonen)";
+    $("lib").classList.remove("hidden"); $("sub").textContent = "Demo (nep-bestanden, testtonen; notities alleen lokaal)";
     render(); status(projects.length + " projecten (demo)", "ok");
     return;
   }
