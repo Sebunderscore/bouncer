@@ -113,6 +113,18 @@
   .ndel:hover { color: var(--err); }
   .empty { color: var(--dim); font-size: 14px; padding: 4px 16px 8px; }
 
+  /* briefing uit de triage-Excel */
+  .brief { margin: 2px 12px 8px; padding: 9px 12px 11px; border-radius: 12px; background: rgba(255,255,255,.05);
+    border-left: 3px solid var(--tint, var(--accent)); }
+  .bchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bchip { font-size: 12px; padding: 3px 9px; border-radius: 10px; background: rgba(255,255,255,.08); color: var(--text); }
+  .bchip.go { background: rgba(143,227,109,.16); color: var(--ok); }
+  .bfield { margin-top: 8px; }
+  .blabel { font-size: 11.5px; color: var(--dim); font-weight: 600; }
+  .btext { font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
+  .bmark { color: var(--tint, var(--accent)); }
+  .sect .blink { color: var(--dim); font-weight: 500; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* zwevende speler */
   .player { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 700px; margin: 0 auto;
     background: rgba(44,45,50,.82); backdrop-filter: saturate(160%) blur(24px); -webkit-backdrop-filter: saturate(160%) blur(24px);
@@ -279,7 +291,7 @@ const NOISE = new Set(["demo","v","version","versie","mix","master","bounce","fi
 const stem = n => n.replace(/\.[^.]+$/, "");
 const ext = n => (n.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase();
 function projectName(file) {
-  let s = stem(file).replace(/\s*\(\d+\)$/, "");
+  let s = file.replace(AUDIO_RE, "").replace(/\s*\(\d+\)$/, "");
   s = s.replace(/[ _-]*(19|20)\d\d[-_. ]?\d\d[-_. ]?\d\d([ _-]?\d{4})?/g, "");
   const t = s.trim().split(/[ _]+/);
   while (t.length > 1) {
@@ -778,6 +790,7 @@ function render() {
     const fresh = Date.now() - p.latest.time < 3 * 86400000;
     const ns = notesFor(p.key), open = ns.filter(n => !n.done), done = ns.filter(n => n.done);
     const col = colorOf(p);
+    const br = briefFor(p);
     li.className = "proj" + (col ? " colored" : "") + (openProjects.has(p.key) ? " open" : "");
     if (col) { li.style.setProperty("--tint", col); li.style.setProperty("--tink", inkFor(col)); }
     const noteHtml = n => {
@@ -793,11 +806,12 @@ function render() {
         <button class="play" aria-label="Speel ${esc(p.name)}"><span>▶</span></button>
         <div class="pinfo">
           <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">NIEUW</span>' : ""}</div>
-          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}${isOffline(p.latest.play) ? ' · <span class="offl">↓ offline</span>' : wantOffline(p) ? " · ↓ wacht" : ""}</div>
+          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}${br && briefText(br).length ? ' · <span class="bmark">brief</span>' : ""}${isOffline(p.latest.play) ? ' · <span class="offl">↓ offline</span>' : wantOffline(p) ? " · ↓ wacht" : ""}</div>
         </div>
         <button class="cbtn" title="Kleur kiezen" aria-label="Kleur kiezen"><i class="${col ? "" : "none"}" style="${col ? `background:${col}` : ""}"></i></button>
       </div>
       <div class="body">
+        ${br ? `<div class="sect"><span>Briefing</span><button class="blink" title="Andere regel uit de triage kiezen">${esc(br.name)} ›</button></div>${briefHtml(br)}` : ""}
         <div class="sect"><span>Notities</span>${done.length ? `<button class="tdone">${showDone.has(p.key) ? "verberg" : "toon"} ${done.length} afgevinkt</button>` : ""}</div>
         ${open.length ? open.map(noteHtml).join("") : `<div class="empty">Nog geen open notities. Speel af en tik op ＋ Notitie.</div>`}
         ${showDone.has(p.key) ? done.map(noteHtml).join("") : ""}
@@ -812,6 +826,7 @@ function render() {
         <div class="pacts">
           <button class="act-rename">Naam wijzigen</button>
           <button class="act-merge">Samenvoegen…</button>
+          ${!br ? '<button class="act-brief">Briefing koppelen…</button>' : ""}
           <button class="act-off${wantOffline(p) ? " on" : ""}"${offPrefs.all ? " disabled" : ""}>${offPrefs.all ? "Offline: alles staat aan" : wantOffline(p) ? "✓ Offline bewaard" : "Bewaar offline"}</button>
           ${p.sources.filter(x => x.akey !== p.key).map(x => `<button class="act-unmerge" data-a="${esc(x.akey)}" title="Weer een los project maken">${esc(x.name)} losmaken</button>`).join("")}
         </div>
@@ -828,6 +843,7 @@ function render() {
     li.querySelector(".act-rename").onclick = () => openRename(p);
     li.querySelector(".act-merge").onclick = () => openMerge(p);
     li.querySelector(".act-off").onclick = () => toggleProjectOffline(p);
+    li.querySelectorAll(".blink, .act-brief").forEach(el => el.onclick = () => openBriefLink(p));
     if (!navigator.onLine && !DEMO && !isOffline(p.latest.play)) li.classList.add("unavail");
     li.querySelectorAll(".act-unmerge").forEach(el => el.onclick = () => unmerge(el.dataset.a));
     const td = li.querySelector(".tdone");
@@ -1111,6 +1127,142 @@ window.addEventListener("offline", () => render());
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(e => log("service worker:", e.message));
 
 // ================= Opstarten =================
+// ================= Briefings uit de triage-Excel =================
+// Leest '01 projecten-triage.xlsx' (werkblad Triage) uit Dropbox. Alleen lezen: aanpassen doe je in Excel.
+const TRIAGE_PATH = "/CUT_ Studio Dropbox/3. SEB/01 Projects/01 projecten-triage.xlsx";
+let briefs = LS.json("briefs", { rev: null, at: 0, rows: [] });
+const BRIEF_SKIP = new Set(["nr", "project", "laatst geluisterd", "bounce gemaakt", "gesampled", "weggeschreven naar schijf", "brief geschreven"]);
+const BRIEF_CHIPS = ["besluit", "rating 1-5", "rating", "bpm", "cluster / serie", "cluster"];
+
+async function unzip(buf, want) {        // kleine zip-lezer: een .xlsx is een zip met XML erin
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("geen geldig xlsx-bestand");
+  const n = dv.getUint16(eocd + 10, true), out = {};
+  let p = dv.getUint32(eocd + 16, true);
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lo = dv.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+    p += 46 + nl + xl + cl;
+    if (!want(name)) continue;
+    const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+    const data = u8.subarray(start, start + csize);
+    if (method === 0) out[name] = dec.decode(data);
+    else if (method === 8) out[name] = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+  }
+  return out;
+}
+async function parseTriage(buf) {
+  const f = await unzip(buf, n => /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/sheet\d+\.xml)$/.test(n));
+  const xml = t => new DOMParser().parseFromString(t || "<x/>", "application/xml");
+  const tags = (d, t) => [...d.getElementsByTagName(t)];
+  let sheetPath = "xl/worksheets/sheet1.xml";              // werkblad 'Triage' zoeken, anders het eerste
+  const wb = xml(f["xl/workbook.xml"]), rels = xml(f["xl/_rels/workbook.xml.rels"]);
+  const sheets = tags(wb, "sheet"), sh = sheets.find(x => /triage/i.test(x.getAttribute("name"))) || sheets[0];
+  if (sh) {
+    const rid = sh.getAttribute("r:id") || sh.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    const rel = tags(rels, "Relationship").find(r => r.getAttribute("Id") === rid);
+    if (rel) { const t = rel.getAttribute("Target"); sheetPath = t.startsWith("/") ? t.slice(1) : "xl/" + t.replace(/^\.\//, ""); }
+  }
+  if (!f[sheetPath]) throw new Error("werkblad niet gevonden");
+  const shared = tags(xml(f["xl/sharedStrings.xml"]), "si")
+    .map(si => tags(si, "t").filter(t => t.parentNode.nodeName !== "rPh").map(t => t.textContent).join(""));
+  const colOf = r => { let n = 0; for (const ch of r.replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+  const grid = [];
+  for (const row of tags(xml(f[sheetPath]), "row")) {
+    const cells = [];
+    for (const c of tags(row, "c")) {
+      const t = c.getAttribute("t"), v = c.getElementsByTagName("v")[0];
+      const val = t === "s" ? shared[+(v && v.textContent)] : t === "inlineStr" ? tags(c, "t").map(x => x.textContent).join("") : v ? v.textContent : "";
+      if (val != null && String(val).trim() !== "") cells[colOf(c.getAttribute("r"))] = String(val).trim();
+    }
+    grid.push(cells);
+  }
+  const hi = grid.findIndex(r => r.some(x => x && x.toLowerCase() === "project"));
+  if (hi < 0) throw new Error("kolom 'Project' niet gevonden");
+  const head = grid[hi], pc = head.findIndex(x => x && x.toLowerCase() === "project");
+  const rows = [];
+  for (const r of grid.slice(hi + 1)) {
+    if (!r[pc]) continue;
+    const fields = [];
+    head.forEach((h, i) => { if (h && i !== pc && r[i]) fields.push([h, r[i]]); });
+    rows.push({ name: r[pc], f: fields });
+  }
+  return rows;
+}
+let briefBusy = false;
+async function loadBriefs() {
+  if (DEMO || briefBusy) return;
+  briefBusy = true;
+  try {
+    const m = await api("files/get_metadata", { path: TRIAGE_PATH });
+    if (m.rev !== briefs.rev) {
+      const r = await dbxDownload(TRIAGE_PATH);
+      if (!r) throw new Error("bestand niet gevonden");
+      const rows = await parseTriage(await r.arrayBuffer());
+      briefs = { rev: m.rev, at: Date.now(), rows };
+      LS.set("briefs", JSON.stringify(briefs));
+      log("triage-Excel gelezen:", rows.length, "projecten");
+      render();
+    }
+  } catch (e) { log("triage-Excel niet gelezen:", e.message); }
+  finally { briefBusy = false; }
+}
+// Koppelen: eerst je eigen keuze (meta.brief), anders dezelfde naamherkenning als bij de bounces.
+const bnorm = x => projectName(String(x)).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+function briefFor(p) {
+  const m = store.meta[p.key] || {};
+  if (m.brief === "-") return null;
+  if (m.brief) return briefs.rows.find(r => r.name === m.brief) || null;
+  const names = [...new Set([p.name, p.autoName, ...p.sources.map(x => x.name)].map(bnorm))];
+  let best = null, bestScore = 0;
+  for (const r of briefs.rows) {
+    const rn = bnorm(r.name);
+    if (!rn) continue;
+    for (const an of names) {
+      let sc = 0;
+      if (rn === an) sc = 1000;
+      else if (rn.length >= 4 && (an + " ").startsWith(rn + " ")) sc = 500 + rn.length;     // "Breakbeat Monsoon" ↔ "Breakbeat Monsoon 5 new vocalsample"
+      else if (an.length >= 4 && (rn + " ").startsWith(an + " ")) sc = 100 - rn.length;     // "Crazy Poly800" ↔ "Crazy Poly800 preset 66"
+      if (sc > bestScore) { bestScore = sc; best = r; }
+    }
+  }
+  return best;
+}
+const briefText = br => br.f.filter(([h]) => !BRIEF_SKIP.has(h.toLowerCase()) && !BRIEF_CHIPS.includes(h.toLowerCase()));
+function briefHtml(br) {
+  const chips = br.f.filter(([h]) => BRIEF_CHIPS.includes(h.toLowerCase())).map(([h, v]) => {
+    const k = h.toLowerCase();
+    if (k === "besluit") return `<span class="bchip${/verder/i.test(v) ? " go" : ""}">${esc(v)}</span>`;
+    if (k.startsWith("rating")) return `<span class="bchip">★ ${esc(v)}</span>`;
+    if (k === "bpm") return `<span class="bchip">${esc(String(Math.round(+v * 10) / 10 || v))} BPM</span>`;
+    return `<span class="bchip">${esc(v)}</span>`;
+  });
+  const txt = briefText(br).sort((a, b) => (a[0].toLowerCase() === "notitie") - (b[0].toLowerCase() === "notitie"));
+  return `<div class="brief">${chips.length ? `<div class="bchips">${chips.join("")}</div>` : ""}
+    ${txt.map(([h, v]) => `<div class="bfield"><div class="blabel">${esc(h)}</div><div class="btext">${esc(v)}</div></div>`).join("")}
+    ${!txt.length ? `<div class="bfield"><div class="blabel">Nog geen brief in de triage</div></div>` : ""}</div>`;
+}
+function openBriefLink(p) {
+  const cur = briefFor(p), m = store.meta[p.key] || {};
+  const rows = [...briefs.rows].sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
+  const besluit = r => (r.f.find(x => x[0].toLowerCase() === "besluit") || [, ""])[1];
+  openSheet("Briefing voor “" + p.name + "”", `
+    <div class="hint" style="margin:-8px 0 10px">Uit 01 projecten-triage.xlsx. ${m.brief === "-" ? "Nu: geen briefing." : m.brief ? "Nu zelf gekoppeld aan “" + esc(m.brief) + "”." : cur ? "Nu automatisch herkend als “" + esc(cur.name) + "”." : "Nog niet herkend."}
+      De tekst pas je aan in Excel; de app leest hem opnieuw bij ↻.</div>
+    ${rows.length ? '<input id="blFilter" placeholder="Zoek in de triage" autocomplete="off">' : '<div class="hint">De triage-Excel is nog niet gelezen. Tik ↻ als je online bent.</div>'}
+    <div class="mlist" id="blList">
+      ${m.brief ? '<button class="mrow" data-n=""><span>Automatisch herkennen</span></button>' : ""}
+      ${m.brief !== "-" ? '<button class="mrow" data-n="-"><span>Geen briefing</span></button>' : ""}
+      ${rows.map(r => `<button class="mrow" data-n="${esc(r.name)}"><span>${esc(r.name)}</span><small>${esc(besluit(r))}</small></button>`).join("")}
+    </div>`);
+  $("blList").querySelectorAll(".mrow").forEach(b => b.onclick = () => { setMeta(p.key, { brief: b.dataset.n || null }); closeSheet(); render(); });
+  if ($("blFilter")) $("blFilter").oninput = e => { const q = e.target.value.toLowerCase(); $("blList").querySelectorAll(".mrow").forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? "" : "none"); };
+}
+
 async function loadLibrary() {
   status("Bouncemap lezen…");
   let files, offline = false;
@@ -1142,6 +1294,7 @@ async function loadLibrary() {
   status(projects.length ? `${projects.length} projecten · ${files.length} bestanden · ${open} open notities` :
     "De map is gevonden maar nog leeg. Exporteer een bounce naar 00 Bounces en tik ↻.", projects.length ? "ok" : "");
   syncOffline();
+  loadBriefs();
 }
 function showSetup() {
   $("setup").classList.remove("hidden"); $("lib").classList.add("hidden");
@@ -1173,6 +1326,11 @@ function demoWav(freq, secs) {   // 24-bit stereo test-WAV met wisselend volume,
   }
   if (DEMO) {
     const now = Date.now(), H = 3600000;
+    briefs = { rows: [   // verzonnen voorbeeld-briefings voor de demo
+      { name: "Allpass", f: [["BPM", "107"], ["Dragend element", "Drumgroove met swing"], ["Rating 1-5", "3"], ["Besluit", "Verder werken"], ["Notitie", "Groove staat. Lead is nog te vaag: nieuwe melodie proberen."]] },
+      { name: "Bohla Groove", f: [["Dragend element", "Percussiehook en 303"], ["Besluit", "Verder werken"], ["Notitie", "Meer call and response. 303 al vroeg introduceren."]] },
+      { name: "Collide 26", f: [["BPM", "99"], ["Rating 1-5", "2"], ["Besluit", "Samplen + wegschrijven"]] },
+    ] };
     const names = [["Allpass 3 2026-12-13 1610.wav", 2], ["Allpass 2.wav", 50], ["ID Riff 3.wav", 5], ["ID Riff 3 V2 mix.wav", 1],
       ["Collide 26 Demo.wav", 300], ["Bohla Groove V11 Demo.wav", 30], ["Bohla Groove V10 Demo.wav", 200]];
     const files = names.map(([name, h], i) => ({ name, client_modified: new Date(now - h * H).toISOString(), _link: demoWav(110 + i * 55, 40), content_hash: "demo" + i }));
