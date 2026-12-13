@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#111214">
 <title>Bouncer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <style>
   /* Kleuren uit Sebs Ableton-skin, vormen op een Apple-manier: rond, rustig, kleur als accent */
   :root {
@@ -134,6 +137,19 @@
   .composer input { flex: 1; min-width: 0; border-radius: 12px; }
   .composer button { border-radius: 12px; }
   .hidden { display: none !important; }
+  .offcard { margin-top: 18px; }
+  .offrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .oftitle { font-weight: 600; font-size: 16px; }
+  .switch { position: relative; width: 51px; height: 31px; flex: none; margin: 0; display: block; }
+  .switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .switch span { position: absolute; inset: 0; background: var(--nocolor); border-radius: 31px; transition: background .2s; cursor: pointer; }
+  .switch span::before { content: ""; position: absolute; width: 27px; height: 27px; left: 2px; top: 2px; background: #fff; border-radius: 50%;
+    transition: transform .2s; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+  .switch input:checked + span { background: var(--ok); }
+  .switch input:checked + span::before { transform: translateX(20px); }
+  .offl { color: var(--ok); }
+  .proj.unavail { opacity: .42; }
+  .pacts .act-off.on { background: rgba(143,227,109,.16); color: var(--ok); }
   details { margin-top: 18px; color: var(--dim); font-size: 13px; }
   details pre { white-space: pre-wrap; font-size: 11px; background: var(--box); padding: 10px; border-radius: 10px; max-height: 240px; overflow: auto; }
   .sync { font-size: 12px; color: var(--dim); }
@@ -178,6 +194,16 @@
       </div>
     </div>
     <ul class="projects" id="projects"></ul>
+    <section class="card offcard">
+      <div class="offrow">
+        <div><div class="oftitle">Offline luisteren</div><div class="hint" id="offinfo" style="margin-top:2px"></div></div>
+        <label class="switch" title="Nieuwste versie van alle projecten bewaren"><input type="checkbox" id="offall"><span></span></label>
+      </div>
+      <div class="hint">Aan: de nieuwste versie van elk project staat op dit apparaat, ook zonder internet. Per project kan ook: open een project en tik op “Bewaar offline”. Oudere versies worden vanzelf opgeruimd.</div>
+      <div class="hint" id="offstatus"></div>
+      <div class="hint" id="installhint"></div>
+      <div class="row" style="margin-top:12px"><button id="offclear">Verwijder offline bestanden</button></div>
+    </section>
     <details>
       <summary>Technische info <span class="sync" id="sync"></span></summary>
       <div class="hint">Sneltoetsen op de Mac: spatie = afspelen/pauze, N = notitie, B = wissel A/B, ← → = 5 s.</div>
@@ -422,7 +448,9 @@ const KINDS = {
   meta:  { wrap: "projects", merge: mergeById },
 };
 const store = {}, dirty = {};
-for (const k in KINDS) { store[k] = LS.json(k, {}); dirty[k] = false; }
+const savedDirty = LS.json("dirty", {});
+for (const k in KINDS) { store[k] = LS.json(k, {}); dirty[k] = !!savedDirty[k]; }
+const saveDirty = () => LS.set("dirty", JSON.stringify(dirty));
 async function pullShared() {
   if (DEMO || !root) return;
   await Promise.all(Object.keys(KINDS).map(async kind => {
@@ -437,7 +465,7 @@ async function pullShared() {
 }
 let syncTimer = null, syncing = false;
 function scheduleSync(kind) {
-  dirty[kind] = true;
+  dirty[kind] = true; saveDirty();
   LS.set(kind, JSON.stringify(store[kind]));
   $("sync").textContent = "· nog niet bewaard";
   clearTimeout(syncTimer);
@@ -458,10 +486,11 @@ async function pushShared() {
       await dbxUpload(path, JSON.stringify({ [KINDS[kind].wrap]: store[kind] }));
       LS.set(kind, JSON.stringify(store[kind]));
     }
+    saveDirty();
     $("sync").textContent = "· bewaard in Dropbox " + new Date().toLocaleTimeString().slice(0, 5);
   } catch (e) {
-    if (kind) dirty[kind] = true; log("sync", e.message);
-    $("sync").textContent = "· bewaren mislukt, probeer later opnieuw";
+    if (kind) dirty[kind] = true; saveDirty(); log("sync", e.message);
+    $("sync").textContent = navigator.onLine ? "· bewaren mislukt, probeer later opnieuw" : "· offline: wordt bewaard zodra je online bent";
     syncTimer = setTimeout(pushShared, 15000);
   } finally { syncing = false; }
 }
@@ -637,6 +666,8 @@ function getPeaks(v) {
   return job;
 }
 async function fetchAudio(file) {
+  const off = await offlineBlob(file);
+  if (off) return new Response(off, { headers: { "content-length": String(off.size) } });
   if (DEMO) return fetch(file._link);
   try {                                      // tijdelijke link is het snelst
     const r = await fetch(await tempLink(file));
@@ -762,7 +793,7 @@ function render() {
         <button class="play" aria-label="Speel ${esc(p.name)}"><span>▶</span></button>
         <div class="pinfo">
           <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">NIEUW</span>' : ""}</div>
-          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}</div>
+          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}${isOffline(p.latest.play) ? ' · <span class="offl">↓ offline</span>' : wantOffline(p) ? " · ↓ wacht" : ""}</div>
         </div>
         <button class="cbtn" title="Kleur kiezen" aria-label="Kleur kiezen"><i class="${col ? "" : "none"}" style="${col ? `background:${col}` : ""}"></i></button>
       </div>
@@ -781,6 +812,7 @@ function render() {
         <div class="pacts">
           <button class="act-rename">Naam wijzigen</button>
           <button class="act-merge">Samenvoegen…</button>
+          <button class="act-off${wantOffline(p) ? " on" : ""}"${offPrefs.all ? " disabled" : ""}>${offPrefs.all ? "Offline: alles staat aan" : wantOffline(p) ? "✓ Offline bewaard" : "Bewaar offline"}</button>
           ${p.sources.filter(x => x.akey !== p.key).map(x => `<button class="act-unmerge" data-a="${esc(x.akey)}" title="Weer een los project maken">${esc(x.name)} losmaken</button>`).join("")}
         </div>
       </div>`;
@@ -795,6 +827,8 @@ function render() {
     li.querySelectorAll(".vab").forEach(el => el.onclick = ev => { ev.stopPropagation(); compareWith(p, p.versions[+el.dataset.vi]); });
     li.querySelector(".act-rename").onclick = () => openRename(p);
     li.querySelector(".act-merge").onclick = () => openMerge(p);
+    li.querySelector(".act-off").onclick = () => toggleProjectOffline(p);
+    if (!navigator.onLine && !DEMO && !isOffline(p.latest.play)) li.classList.add("unavail");
     li.querySelectorAll(".act-unmerge").forEach(el => el.onclick = () => unmerge(el.dataset.a));
     const td = li.querySelector(".tdone");
     if (td) td.onclick = () => { showDone.has(p.key) ? showDone.delete(p.key) : showDone.add(p.key); render(); };
@@ -857,7 +891,7 @@ async function loadCurrent(autoplay, startAt) {
   markPlaying();
   wave = null; drawWave();
   try {
-    audio.src = await tempLink(v.play);
+    audio.src = await sourceFor(v.play);
     if (startAt > 0) {          // A/B: zelfde plek in de andere versie
       await new Promise(ok => { const t = setTimeout(ok, 8000); audio.addEventListener("loadedmetadata", () => { clearTimeout(t); ok(); }, { once: true }); });
       audio.currentTime = Math.min(startAt, Math.max(0, (audio.duration || startAt) - 0.2));
@@ -994,19 +1028,120 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") audio.currentTime = Math.min(dur(), audio.currentTime + 5);
 });
 
+// ================= Offline (fase 4) =================
+// Per apparaat: welke projecten offline moeten, en wat er al in de audio-cache staat.
+const AUDIO_CACHE = "bouncer-audio-v1";
+const hasCache = "caches" in window;
+const offPrefs = LS.json("offline", { all: false, projects: {} });
+const offIdx = LS.json("offidx", {});          // cachesleutel → { name, size, pkey, vkey }
+const fileKey = f => "./offline/" + encodeURIComponent(String(f.content_hash || f.rev || f.name).slice(0, 40)) + "." + ext(f.name);
+const wantOffline = p => offPrefs.all || !!offPrefs.projects[p.key];
+const isOffline = f => !!offIdx[fileKey(f)];
+const MIME = { mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", aif: "audio/aiff", aiff: "audio/aiff", flac: "audio/flac" };
+function saveOff() { LS.set("offline", JSON.stringify(offPrefs)); LS.set("offidx", JSON.stringify(offIdx)); }
+async function offlineBlob(f) {
+  if (!hasCache || !isOffline(f)) return null;
+  const r = await (await caches.open(AUDIO_CACHE)).match(fileKey(f));
+  if (!r) { delete offIdx[fileKey(f)]; saveOff(); return null; }
+  return r.blob();
+}
+let objURL = null;
+async function sourceFor(f) {
+  const b = await offlineBlob(f);
+  if (objURL) { URL.revokeObjectURL(objURL); objURL = null; }
+  if (b) { objURL = URL.createObjectURL(b); return objURL; }
+  if (!navigator.onLine && !DEMO) throw new Error("deze versie staat niet offline op dit apparaat");
+  return tempLink(f);
+}
+function requestPersist() {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(ok => log("opslag blijvend:", ok)); } catch (e) {}
+}
+const setOffStatus = msg => { $("offstatus").textContent = msg || ""; };
+async function updateOffInfo() {
+  const items = Object.values(offIdx), mb = items.reduce((a, x) => a + (x.size || 0), 0) / 1048576;
+  let extra = "";
+  try { if (navigator.storage && navigator.storage.estimate) { const e = await navigator.storage.estimate(); if (e.quota) extra = ` · ${Math.round(e.quota / 1073741824 * 10) / 10} GB beschikbaar`; } } catch (e) {}
+  $("offinfo").textContent = items.length ? `${items.length} versie${items.length > 1 ? "s" : ""} · ${mb.toFixed(0)} MB op dit apparaat${extra}` : "Nog niets bewaard op dit apparaat";
+  $("offall").checked = !!offPrefs.all;
+}
+let offBusy = false, offAgain = false;
+async function syncOffline() {
+  if (!hasCache) { setOffStatus("Deze browser kan niets offline bewaren."); return; }
+  if (offBusy) { offAgain = true; return; }
+  offBusy = true;
+  try {
+    const cache = await caches.open(AUDIO_CACHE);
+    const want = new Map();
+    for (const p of projects) if (wantOffline(p)) want.set(fileKey(p.latest.play), { f: p.latest.play, v: p.latest, p });
+    for (const k of Object.keys(offIdx)) if (!want.has(k)) { await cache.delete(k); delete offIdx[k]; }   // oude versies opruimen
+    saveOff(); render();
+    const todo = [...want].filter(([k]) => !offIdx[k]);
+    if (todo.length && !navigator.onLine && !DEMO) { setOffStatus("Wacht op internet om " + todo.length + " versie(s) te bewaren."); return; }
+    let i = 0;
+    for (const [k, { f, v, p }] of todo) {
+      i++;
+      setOffStatus(`Bewaren ${i}/${todo.length}: ${p.name}…`);
+      const r = await fetchAudio(f);
+      if (!r || !r.ok) throw new Error("download mislukt");
+      const blob = await r.blob();
+      await cache.put(k, new Response(blob, { headers: { "Content-Type": MIME[ext(f.name)] || blob.type || "audio/mpeg", "Content-Length": String(blob.size) } }));
+      offIdx[k] = { name: f.name, size: blob.size, pkey: p.key, vkey: v.key };
+      saveOff(); render(); updateOffInfo();
+    }
+    setOffStatus(todo.length ? "Klaar: alles staat offline." : "");
+  } catch (e) { log("offline", e.message); setOffStatus("Offline bewaren gestopt: " + e.message); }
+  finally { offBusy = false; updateOffInfo(); if (offAgain) { offAgain = false; syncOffline(); } }
+}
+function toggleProjectOffline(p) {
+  if (offPrefs.projects[p.key]) delete offPrefs.projects[p.key]; else offPrefs.projects[p.key] = true;
+  saveOff(); requestPersist(); render(); syncOffline();
+}
+$("offall").onchange = e => { offPrefs.all = e.target.checked; saveOff(); if (offPrefs.all) requestPersist(); syncOffline(); };
+$("offclear").onclick = () => {
+  if (!confirm("Alle offline bewaarde bounces van dit apparaat verwijderen? In Dropbox blijft alles staan.")) return;
+  offPrefs.all = false; offPrefs.projects = {}; saveOff(); syncOffline();
+};
+window.addEventListener("online", () => { render(); syncOffline(); pushShared(); });
+window.addEventListener("offline", () => render());
+(function installHint() {
+  const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios && !standalone) $("installhint").innerHTML = "Tip: tik in Safari op <b>Deel → Zet op beginscherm</b>. Dan opent Bouncer als app en bewaart iOS je offline bounces beter. In die app koppel je Dropbox één keer opnieuw.";
+})();
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(e => log("service worker:", e.message));
+
 // ================= Opstarten =================
 async function loadLibrary() {
   status("Bouncemap lezen…");
-  root = await findFolder();
-  LS.set("path", root);
-  const [files] = await Promise.all([listAudio(root), pullShared()]);
+  let files, offline = false;
+  try {
+    root = await findFolder();
+    LS.set("path", root);
+    [files] = await Promise.all([listAudio(root), pullShared()]);
+    LS.set("files", JSON.stringify(files.map(f => ({ name: f.name, path_lower: f.path_lower, client_modified: f.client_modified,
+      server_modified: f.server_modified, content_hash: f.content_hash, rev: f.rev, size: f.size }))));
+    LS.set("filesAt", String(Date.now()));
+    if (Object.values(dirty).some(Boolean)) pushShared();
+  } catch (e) {
+    const cached = LS.json("files", null);
+    if (!cached) throw e;
+    log("offline gestart:", e.message);
+    files = cached; root = LS.get("path"); offline = true;
+  }
   allFiles = files; projects = groupFiles(files); sortProjects();
   $("lib").classList.remove("hidden");
   $("sub").textContent = root.split("/").slice(-2).join(" / ");
   render();
   const open = Object.values(store.notes).filter(n => !n.del && !n.done).length;
+  if (offline) {
+    const n = projects.filter(p => isOffline(p.latest.play)).length;
+    status(`Geen verbinding · lijst van ${fmtDate(+LS.get("filesAt"))} · ${n} project${n === 1 ? "" : "en"} offline beschikbaar`, "");
+    updateOffInfo();
+    return;
+  }
   status(projects.length ? `${projects.length} projecten · ${files.length} bestanden · ${open} open notities` :
     "De map is gevonden maar nog leeg. Exporteer een bounce naar 00 Bounces en tik ↻.", projects.length ? "ok" : "");
+  syncOffline();
 }
 function showSetup() {
   $("setup").classList.remove("hidden"); $("lib").classList.add("hidden");
@@ -1043,7 +1178,7 @@ function demoWav(freq, secs) {   // 24-bit stereo test-WAV met wisselend volume,
     const files = names.map(([name, h], i) => ({ name, client_modified: new Date(now - h * H).toISOString(), _link: demoWav(110 + i * 55, 40), content_hash: "demo" + i }));
     allFiles = files; projects = groupFiles(files); sortProjects();
     $("lib").classList.remove("hidden"); $("sub").textContent = "Demo (nep-bestanden, testtonen; notities alleen lokaal)";
-    render(); status(projects.length + " projecten (demo)", "ok");
+    render(); status(projects.length + " projecten (demo)", "ok"); updateOffInfo();
     return;
   }
   const params = new URLSearchParams(location.search);
