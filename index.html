@@ -279,7 +279,7 @@ const LS = {
 const $ = id => document.getElementById(id);
 const dbg = [];
 function log(...a) { const s = a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "); dbg.push(new Date().toLocaleTimeString() + "  " + s); $("debug").textContent = dbg.slice(-100).join("\n"); console.log(s); }
-function status(msg, kind) { const el = $("status"); el.textContent = msg || ""; el.className = "status" + (kind ? " " + kind : ""); }
+function status(msg, kind) { const el = $("status"); el.onclick = null; el.style.cursor = ""; el.textContent = msg || ""; el.className = "status" + (kind ? " " + kind : ""); }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const mmss = s => isFinite(s) && s >= 0 ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00";
 
@@ -511,10 +511,10 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 
 // ================= Kleuren (Ableton-palet) en sorteren =================
 const PALETTE = [   // felle kleuren uit Sebs Ableton-template
-  "#e552a1", "#ff39d5", "#f66c02", "#fff132", "#22ffa9", "#00c0ad",
+  "#ff2d2d", "#ff39d5", "#f66c02", "#fff132", "#22ffa9", "#00c0ad",
   "#10a3ef", "#037cbe", "#90a9ff", "#b677c5", "#f466ad",
 ];
-const PALETTE_NAMES = { "#e552a1": "roze", "#ff39d5": "magenta", "#f66c02": "oranje", "#fff132": "geel", "#22ffa9": "mint", "#00c0ad": "teal",
+const PALETTE_NAMES = { "#ff2d2d": "rood", "#e552a1": "roze", "#ff39d5": "magenta", "#f66c02": "oranje", "#fff132": "geel", "#22ffa9": "mint", "#00c0ad": "teal",
   "#10a3ef": "lichtblauw", "#037cbe": "blauw", "#90a9ff": "lavendel", "#b677c5": "paars", "#f466ad": "zachtroze" };
 const colorOf = p => (store.meta[p.key] && store.meta[p.key].c) || null;
 function setMeta(key, patch) { store.meta[key] = { ...(store.meta[key] || {}), ...patch, u: Date.now() }; scheduleSync("meta"); }
@@ -1124,6 +1124,27 @@ window.addEventListener("offline", () => render());
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios && !standalone) $("installhint").innerHTML = "Tip: tik in Safari op <b>Deel → Zet op beginscherm</b>. Dan opent Bouncer als app en bewaart iOS je offline bounces beter. In die app koppel je Dropbox één keer opnieuw.";
 })();
+const BUILD = "2026-12-13c";
+let lastCheck = 0;
+async function checkUpdate() {
+  if (DEMO || !navigator.onLine || Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try {
+    const t = await (await fetch("./?v=" + Date.now(), { cache: "no-store" })).text();
+    const m = t.match(/const BUILD = "([^"]+)"/);
+    if (m && m[1] !== BUILD) {
+      status("Er is een nieuwe versie van Bouncer. Tik hier om te vernieuwen.", "ok");
+      $("status").onclick = () => location.reload();
+      $("status").style.cursor = "pointer";
+    }
+  } catch (e) { log("versiecheck:", e.message); }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  checkUpdate();
+  if (root && navigator.onLine && LS.get("refresh")) loadBriefs();
+});
+setTimeout(checkUpdate, 4000);
 if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(e => log("service worker:", e.message));
 
 // ================= Opstarten =================
@@ -1209,7 +1230,12 @@ async function loadBriefs() {
       log("triage-Excel gelezen:", rows.length, "projecten");
       render();
     }
-  } catch (e) { log("triage-Excel niet gelezen:", e.message); }
+    const bn = projects.filter(p => briefFor(p)).length, st = $("status");
+    if (st.classList.contains("ok")) st.textContent = st.textContent.replace(/ · \d+ briefings?$/, "") + ` · ${bn} briefing${bn === 1 ? "" : "s"}`;
+  } catch (e) {
+    log("triage-Excel niet gelezen:", e.message);
+    status("Kon de triage-Excel niet lezen (" + e.message + "). Briefings zijn van " + (briefs.at ? fmtDate(briefs.at) : "nog nergens") + ".", "err");
+  }
   finally { briefBusy = false; }
 }
 // Koppelen: eerst je eigen keuze (meta.brief), anders dezelfde naamherkenning als bij de bounces.

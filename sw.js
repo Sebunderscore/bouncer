@@ -1,6 +1,6 @@
 // Bouncer service worker: houdt de app zelf beschikbaar zonder netwerk.
 // Muziek voor offline gebruik staat in een aparte cache ("bouncer-audio-v1") die de pagina zelf beheert.
-const SHELL = "bouncer-shell-v1";
+const SHELL = "bouncer-shell-v2";
 const FILES = ["./", "./index.html", "./manifest.json", "./icon-180.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -22,7 +22,7 @@ self.addEventListener("fetch", e => {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 4000);
-      const res = await fetch(req, { signal: ctrl.signal });
+      const res = await fetch(req, { signal: ctrl.signal, cache: "no-cache" });   // altijd bij GitHub checken of er een nieuwe versie is
       clearTimeout(t);
       if (res.ok) cache.put(req.mode === "navigate" ? "./" : req, res.clone());
       return res;
