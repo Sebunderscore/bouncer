@@ -1131,8 +1131,9 @@ if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) navigat
 // Leest '01 projecten-triage.xlsx' (werkblad Triage) uit Dropbox. Alleen lezen: aanpassen doe je in Excel.
 const TRIAGE_PATH = "/CUT_ Studio Dropbox/3. SEB/01 Projects/01 projecten-triage.xlsx";
 let briefs = LS.json("briefs", { rev: null, at: 0, rows: [] });
-const BRIEF_SKIP = new Set(["nr", "project", "laatst geluisterd", "bounce gemaakt", "gesampled", "weggeschreven naar schijf", "brief geschreven"]);
-const BRIEF_CHIPS = ["besluit", "rating 1-5", "rating", "bpm", "cluster / serie", "cluster"];
+const BRIEF_SKIP = new Set(["project"]);                       // al het andere uit de rij wordt getoond
+const BRIEF_CHIPS = ["besluit", "rating 1-5", "rating", "bpm", "cluster / serie", "cluster"];   // vaste volgorde vooraan
+const BRIEF_TEXT = ["dragend element", "notitie"];
 
 async function unzip(buf, want) {        // kleine zip-lezer: een .xlsx is een zip met XML erin
   const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
@@ -1232,19 +1233,27 @@ function briefFor(p) {
   }
   return best;
 }
-const briefText = br => br.f.filter(([h]) => !BRIEF_SKIP.has(h.toLowerCase()) && !BRIEF_CHIPS.includes(h.toLowerCase()));
+// lange tekst (dragend element, notitie, of alles boven de 30 tekens) als blok, de rest als label
+const isBriefText = ([h, v]) => BRIEF_TEXT.includes(h.toLowerCase()) || String(v).length > 30 || /\n/.test(v);
+const briefText = br => br.f.filter(x => !BRIEF_SKIP.has(x[0].toLowerCase()) && isBriefText(x));
+const xlDate = v => new Date(Date.UTC(1899, 11, 30) + Math.round(+v * 86400000)).toLocaleDateString("nl-NL", { day: "numeric", month: "short", year: "numeric" });
 function briefHtml(br) {
-  const chips = br.f.filter(([h]) => BRIEF_CHIPS.includes(h.toLowerCase())).map(([h, v]) => {
+  const rank = h => { const i = BRIEF_CHIPS.indexOf(h.toLowerCase()); return i < 0 ? (h.toLowerCase() === "nr" ? 99 : 50) : i; };
+  const chips = br.f.filter(x => !BRIEF_SKIP.has(x[0].toLowerCase()) && !isBriefText(x))
+    .sort((a, b) => rank(a[0]) - rank(b[0])).map(([h, v]) => {
     const k = h.toLowerCase();
     if (k === "besluit") return `<span class="bchip${/verder/i.test(v) ? " go" : ""}">${esc(v)}</span>`;
     if (k.startsWith("rating")) return `<span class="bchip">★ ${esc(v)}</span>`;
     if (k === "bpm") return `<span class="bchip">${esc(String(Math.round(+v * 10) / 10 || v))} BPM</span>`;
-    return `<span class="bchip">${esc(v)}</span>`;
+    if (k.startsWith("cluster")) return `<span class="bchip">${esc(v)}</span>`;
+    if (k === "nr") return `<span class="bchip">#${esc(v)}</span>`;
+    const val = /geluisterd|datum|date/.test(k) && /^\d+(\.\d+)?$/.test(v) ? xlDate(v) : v;
+    return `<span class="bchip">${esc(h)}: ${esc(val)}</span>`;
   });
   const txt = briefText(br).sort((a, b) => (a[0].toLowerCase() === "notitie") - (b[0].toLowerCase() === "notitie"));
   return `<div class="brief">${chips.length ? `<div class="bchips">${chips.join("")}</div>` : ""}
     ${txt.map(([h, v]) => `<div class="bfield"><div class="blabel">${esc(h)}</div><div class="btext">${esc(v)}</div></div>`).join("")}
-    ${!txt.length ? `<div class="bfield"><div class="blabel">Nog geen brief in de triage</div></div>` : ""}</div>`;
+    ${!txt.length ? `<div class="bfield"><div class="blabel">Nog geen dragend element of notitie in de triage</div></div>` : ""}</div>`;
 }
 function openBriefLink(p) {
   const cur = briefFor(p), m = store.meta[p.key] || {};
