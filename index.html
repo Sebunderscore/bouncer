@@ -8,123 +8,128 @@
 <meta name="theme-color" content="#111214">
 <title>Bouncer</title>
 <style>
-  /* Look van Sebs Ableton-skin: grijs, plat, roze accent, gekleurde 'track headers' */
+  /* Kleuren uit Sebs Ableton-skin, vormen op een Apple-manier: rond, rustig, kleur als accent */
   :root {
-    --bg: #26282c; --panel: #313338; --panel2: #3b3e44; --box: #1a1b1e; --line: #131416;
-    --text: #d3d5d9; --dim: #8e9198; --faint: #5b5e65;
-    --accent: #f466ad; --ink: #1b0b14; --ok: #8fe36d; --err: #ff5a5a;
-    --nocolor: #6b6e75;
+    --bg: #232427; --panel: #2f3035; --panel2: #3c3e44; --box: #1b1c1f;
+    --text: #f1f2f4; --dim: #9a9ca3; --faint: #5d6067; --sep: rgba(255,255,255,.07);
+    --accent: #f466ad; --ink: #2a0a1a; --ok: #8fe36d; --err: #ff6b6b; --nocolor: #4b4d54;
+    --r: 14px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 13px/1.35 "Ableton Sans", "Ableton Sans Medium", -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; }
-  body { background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 1px, transparent 1px 48px); min-height: 100vh; }
-  main { max-width: 720px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 14px) 10px 270px; }
-  .titlebar { display: flex; align-items: baseline; gap: 10px; margin: 0 2px 10px; }
-  h1 { font-size: 15px; margin: 0; font-weight: 700; letter-spacing: .02em; }
-  .sub { color: var(--dim); font-size: 12px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 14px; margin-bottom: 10px; }
-  label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 6px; }
-  input:not([type=checkbox]) { width: 100%; font: inherit; font-size: 15px; color: var(--text); background: var(--box);
-    border: 1px solid var(--line); border-radius: 2px; padding: 8px 10px; }
-  input:not([type=checkbox]):focus { outline: 1px solid var(--accent); }
-  button { font: inherit; border: 1px solid var(--line); border-radius: 2px; padding: 7px 12px; cursor: pointer;
-    background: var(--panel2); color: var(--text); font-weight: 600; }
-  button:hover { filter: brightness(1.12); }
-  button.on, button.pri { background: var(--accent); color: var(--ink); }
-  .row { display: flex; gap: 6px; align-items: center; }
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 680px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 18px) 14px 290px; }
+  .titlebar { margin: 4px 4px 14px; }
+  h1 { font-size: 30px; margin: 0; font-weight: 700; letter-spacing: -.02em; }
+  .sub { color: var(--dim); font-size: 14px; margin-top: 2px; }
+  .card { background: var(--panel); border-radius: var(--r); padding: 16px; margin-bottom: 12px; }
+  label { display: block; font-size: 13px; color: var(--dim); margin-bottom: 6px; }
+  input:not([type=checkbox]) { width: 100%; font: inherit; font-size: 16px; color: var(--text); background: var(--box);
+    border: 0; border-radius: 10px; padding: 10px 12px; }
+  input:not([type=checkbox]):focus { outline: 2px solid var(--accent); outline-offset: -2px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 9px 14px; cursor: pointer;
+    background: var(--panel2); color: var(--text); font-weight: 600; transition: transform .12s, filter .12s; }
+  button:active { transform: scale(.96); }
+  button.pri { background: var(--accent); color: var(--ink); }
+  .row { display: flex; gap: 8px; align-items: center; }
   .row > input { flex: 1; min-width: 0; }
-  .hint { color: var(--dim); font-size: 12px; margin-top: 8px; }
-  .status { font-size: 12px; color: var(--dim); margin: 0 2px 10px; min-height: 16px; }
+  .hint { color: var(--dim); font-size: 13px; margin-top: 8px; }
+  .status { font-size: 13px; color: var(--dim); margin: 0 4px 12px; min-height: 18px; }
   .status.err { color: var(--err); }
   .status.ok { color: var(--ok); }
-  .toolbar { display: flex; gap: 6px; margin-bottom: 6px; }
-  .toolbar #playall { flex: 1; }
-  .sortbar { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--dim); font-size: 12px; }
-  .seg { display: inline-flex; }
-  .seg button { border-radius: 0; margin-left: -1px; padding: 5px 10px; font-size: 12px; }
-  .seg button:first-child { border-radius: 2px 0 0 2px; margin-left: 0; }
-  .seg button:last-child { border-radius: 0 2px 2px 0; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .toolbar #playall { flex: 1; border-radius: 12px; padding: 12px; }
+  .toolbar #refresh { border-radius: 12px; width: 46px; }
+  .sortbar { display: flex; justify-content: center; margin: 0 0 14px; }
+  .seg { display: inline-flex; background: var(--box); border-radius: 10px; padding: 2px; width: 100%; max-width: 360px; }
+  .seg button { flex: 1; background: transparent; border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--dim); }
+  .seg button.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
 
-  /* projecten = tracks */
+  /* projecten */
   ul.projects { list-style: none; margin: 0; padding: 0; }
-  .proj { background: var(--panel); border: 1px solid var(--line); border-radius: 2px; margin-bottom: 3px; overflow: hidden; }
-  .phead { display: flex; align-items: stretch; min-height: 46px; cursor: pointer; }
-  .tname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 6px 10px;
-    background: var(--nocolor); color: #f1f2f4; }
-  .play { width: 26px; height: 26px; flex: none; border-radius: 50%; padding: 0; display: grid; place-items: center;
-    background: transparent; color: inherit; border: 1.5px solid currentColor; font-size: 10px; line-height: 1; }
-  .proj.playing .play { background: currentColor; }
-  .proj.playing .play span { filter: invert(1); }
-  .pname { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pmeta { font-size: 11.5px; opacity: .78; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .badge { font-size: 10px; font-weight: 700; color: var(--ink); background: var(--accent); border-radius: 2px; padding: 0 4px; margin-left: 6px; vertical-align: 1px; }
-  .tname.colored .badge { background: rgba(0,0,0,.75); color: #fff; }
-  .openn { font-weight: 700; }
-  .cbtn { flex: none; width: 44px; display: grid; place-items: center; background: var(--panel2); border: 0; border-left: 1px solid var(--line); border-radius: 0; padding: 0; }
-  .cbtn i { width: 16px; height: 16px; border: 1px solid #000; border-radius: 2px; display: block; }
-  .cbtn i.none { background: repeating-linear-gradient(45deg, #5b5e65 0 3px, #3b3e44 3px 6px); }
-  .proj.playing { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-  .body { display: none; border-top: 1px solid var(--line); background: #2a2c30; padding: 2px 0 6px; }
+  .proj { background: var(--panel); border-radius: var(--r); margin-bottom: 8px; overflow: hidden; transition: background .2s; }
+  .proj.colored { background: color-mix(in srgb, var(--tint) 12%, var(--panel)); }
+  .proj.playing { box-shadow: 0 0 0 1.5px var(--tint, var(--accent)); }
+  .phead { display: flex; align-items: center; gap: 12px; padding: 11px 8px 11px 12px; cursor: pointer; }
+  .play { width: 36px; height: 36px; flex: none; border-radius: 50%; padding: 0; display: grid; place-items: center;
+    background: var(--tint, var(--nocolor)); color: var(--tink, #fff); font-size: 12px; }
+  .play span { margin-left: 2px; }
+  .proj.playing .play span { margin-left: 0; }
+  .pinfo { flex: 1; min-width: 0; }
+  .pname { font-weight: 600; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pmeta { font-size: 13px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 10px; font-weight: 700; color: var(--ink); background: var(--accent); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 2px; letter-spacing: .03em; }
+  .openn { color: var(--text); font-weight: 600; }
+  .cbtn { flex: none; width: 40px; height: 40px; display: grid; place-items: center; background: transparent; padding: 0; border-radius: 50%; }
+  .cbtn i { width: 18px; height: 18px; border-radius: 50%; display: block; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(255,255,255,.25); }
+  .cbtn i.none { background: conic-gradient(#f466ad, #f66c02, #fff132, #22ffa9, #10a3ef, #b677c5, #f466ad); opacity: .55; }
+  .body { display: none; border-top: 1px solid var(--sep); padding: 4px 0 8px; }
   .proj.open .body { display: block; }
-  .sect { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); padding: 9px 12px 3px; display: flex; justify-content: space-between; }
-  .sect button { background: none; border: 0; color: var(--dim); padding: 0; font-size: 11px; font-weight: 500; text-transform: none; letter-spacing: 0; }
-  .ver { display: flex; justify-content: space-between; gap: 10px; padding: 6px 12px; font-size: 13px; cursor: pointer; }
-  .ver:hover { background: var(--panel2); }
-  .ver .vdate { color: var(--dim); white-space: nowrap; font-size: 12px; }
-  .ver.cur { color: var(--accent); }
+  .sect { font-size: 12px; color: var(--dim); padding: 10px 16px 4px; display: flex; justify-content: space-between; font-weight: 600; }
+  .sect button { background: none; color: var(--accent); padding: 0; font-size: 13px; font-weight: 500; }
+  .ver { display: flex; justify-content: space-between; gap: 10px; padding: 8px 16px; font-size: 14px; cursor: pointer; border-radius: 10px; margin: 0 6px; }
+  .ver:hover { background: rgba(255,255,255,.04); }
+  .ver .vdate { color: var(--dim); white-space: nowrap; font-size: 13px; }
+  .ver.cur { color: var(--tint, var(--accent)); font-weight: 600; }
 
-  /* notities */
-  .note { display: flex; align-items: flex-start; gap: 9px; padding: 5px 12px; }
-  .note input[type=checkbox] { width: 17px; height: 17px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
-  .tpill, .nbox { flex: none; font: 600 11.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--box);
-    border: 1px solid #000; border-radius: 2px; padding: 4px 6px; }
-  .tpill { cursor: pointer; }
-  .tpill:hover { color: var(--accent); }
-  .ntext { flex: 1; min-width: 0; font-size: 14px; word-wrap: break-word; cursor: text; }
-  .ntext[contenteditable=true] { outline: 1px solid var(--accent); border-radius: 2px; padding: 0 4px; }
-  .nver { display: block; color: var(--dim); font-size: 11px; }
+  /* notities (rond afvinken zoals Herinneringen) */
+  .note { display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px 7px 16px; }
+  .note input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; flex: none; border-radius: 50%;
+    border: 2px solid var(--faint); display: grid; place-items: center; cursor: pointer; transition: background .15s, border-color .15s; }
+  .note input[type=checkbox]:checked { background: var(--tint, var(--accent)); border-color: var(--tint, var(--accent)); }
+  .note input[type=checkbox]:checked::after { content: "✓"; color: var(--tink, var(--ink)); font-size: 13px; font-weight: 800; line-height: 1; }
+  .tpill { flex: none; font: 600 12.5px/1 ui-rounded, -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--text);
+    background: rgba(255,255,255,.08); border-radius: 8px; padding: 5px 8px; cursor: pointer; margin-top: 1px; }
+  .tpill:hover { background: rgba(255,255,255,.14); }
+  .ntext { flex: 1; min-width: 0; font-size: 15px; word-wrap: break-word; cursor: text; padding-top: 1px; }
+  .ntext[contenteditable=true] { outline: 2px solid var(--accent); border-radius: 6px; padding: 0 4px; }
+  .nver { display: block; color: var(--dim); font-size: 12px; }
   .note.done .ntext { color: var(--dim); text-decoration: line-through; }
   .note.done .tpill { color: var(--dim); }
-  .ndel { background: none; border: 0; color: var(--faint); padding: 0 4px; font-size: 16px; line-height: 1.1; }
+  .ndel { background: none; color: var(--faint); padding: 0 6px; font-size: 18px; line-height: 1.1; font-weight: 400; }
   .ndel:hover { color: var(--err); }
-  .empty { color: var(--dim); font-size: 13px; padding: 3px 12px 7px; }
+  .empty { color: var(--dim); font-size: 14px; padding: 4px 16px 8px; }
 
-  /* speler = transportbalk + clip */
-  .player { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid #000;
-    box-shadow: 0 -8px 24px rgba(0,0,0,.35); padding: 10px 10px calc(env(safe-area-inset-bottom) + 8px); }
-  .player .inner { max-width: 720px; margin: 0 auto; }
+  /* zwevende speler */
+  .player { position: fixed; left: 8px; right: 8px; bottom: calc(env(safe-area-inset-bottom) + 8px); max-width: 700px; margin: 0 auto;
+    background: rgba(44,45,50,.82); backdrop-filter: saturate(160%) blur(24px); -webkit-backdrop-filter: saturate(160%) blur(24px);
+    border-radius: 22px; box-shadow: 0 12px 40px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.06); padding: 14px 14px 10px; }
   .ptop { display: flex; gap: 8px; align-items: center; }
   .ptop > div { flex: 1; min-width: 0; }
-  .ptitle { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pfile { color: var(--dim); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #addnote, #shownotes { padding: 7px 12px; flex: none; }
-  .wave { position: relative; height: 74px; margin: 8px 0 6px; cursor: pointer; touch-action: none; border: 1px solid #000; border-radius: 2px; overflow: hidden; background: var(--box); }
+  .ptitle { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pfile { color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #addnote, #shownotes { padding: 8px 12px; flex: none; border-radius: 18px; font-size: 14px; }
+  #shownotes.on { background: var(--text); color: var(--bg); }
+  .wave { position: relative; height: 60px; margin: 10px 0 4px; cursor: pointer; touch-action: none; }
   .wave canvas { width: 100%; height: 100%; display: block; }
-  .wave .wmsg { position: absolute; inset: 14px 0 0; display: grid; place-items: center; color: rgba(0,0,0,.65); font-size: 11px; font-weight: 600; pointer-events: none; }
-  .transport { display: flex; align-items: center; gap: 6px; }
-  .transport .nbox { min-width: 52px; text-align: center; font-size: 12px; padding: 6px 6px; }
-  .ctrls { flex: 1; display: flex; justify-content: center; gap: 4px; }
-  .ctrls button { min-width: 44px; padding: 6px 8px; font-size: 15px; background: var(--panel2); }
-  .ctrls #pp { min-width: 56px; }
-  .ctrls #pp.on { color: var(--ok); }
-  .composer { flex: 1; display: flex; gap: 6px; align-items: center; }
-  .composer input { flex: 1; min-width: 0; }
+  .wave .wmsg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--dim); font-size: 12px; pointer-events: none; }
+  .transport { display: flex; align-items: center; gap: 8px; }
+  .nbox { flex: none; min-width: 44px; font: 600 12px/1 -apple-system, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--dim); }
+  #tdur { text-align: right; }
+  .ctrls { flex: 1; display: flex; justify-content: center; align-items: center; gap: 6px; }
+  .ctrls button { width: 42px; height: 42px; padding: 0; border-radius: 50%; background: transparent; font-size: 16px; }
+  .ctrls #back, .ctrls #fwd { font-size: 13px; }
+  .ctrls #pp { width: 50px; height: 50px; background: var(--text); color: var(--bg); font-size: 18px; }
+  .composer { flex: 1; display: flex; gap: 8px; align-items: center; }
+  .composer input { flex: 1; min-width: 0; border-radius: 12px; }
+  .composer button { border-radius: 12px; }
   .hidden { display: none !important; }
-  details { margin-top: 16px; color: var(--dim); font-size: 12px; }
-  details pre { white-space: pre-wrap; font-size: 11px; background: var(--box); padding: 10px; border-radius: 2px; max-height: 240px; overflow: auto; }
-  .sync { font-size: 11px; color: var(--dim); }
+  details { margin-top: 18px; color: var(--dim); font-size: 13px; }
+  details pre { white-space: pre-wrap; font-size: 11px; background: var(--box); padding: 10px; border-radius: 10px; max-height: 240px; overflow: auto; }
+  .sync { font-size: 12px; color: var(--dim); }
 
-  /* kleurkiezer */
-  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: end center; z-index: 10; }
-  @media (min-width: 600px) { .sheet { place-items: center; } }
-  .sheet .panel { background: var(--panel); border: 1px solid #000; border-radius: 3px; padding: 12px; width: min(100%, 460px);
-    margin: 0 0 calc(env(safe-area-inset-bottom)); box-shadow: 0 10px 40px rgba(0,0,0,.5); }
-  .sheet .ptl { font-weight: 700; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-  .palette { display: grid; grid-template-columns: repeat(14, 1fr); gap: 2px; }   /* zoals het palet in Live: 14 per rij */
-  .palette button { aspect-ratio: 1; padding: 0; border: 1px solid #000; border-radius: 1px; min-height: 0; }
-  .palette button.sel { outline: 2px solid #fff; outline-offset: 1px; }
-  .sheet .foot { display: flex; justify-content: space-between; gap: 6px; margin-top: 10px; }
+  /* kleurkiezer: bolletjes */
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: grid; place-items: end center; z-index: 10; }
+  @media (min-width: 600px) { .sheet { place-items: center; } .sheet .panel { border-radius: 22px; } }
+  .sheet .panel { background: var(--panel); border-radius: 22px 22px 0 0; padding: 18px 18px calc(env(safe-area-inset-bottom) + 18px); width: min(100%, 440px);
+    box-shadow: 0 -10px 40px rgba(0,0,0,.45); }
+  .sheet .ptl { font-weight: 700; font-size: 17px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .sheet .ptl button { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 13px; color: var(--dim); }
+  .palette { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; justify-items: center; }
+  .palette button { width: 42px; height: 42px; padding: 0; border-radius: 50%; }
+  .palette button.sel { box-shadow: 0 0 0 3px var(--panel), 0 0 0 5.5px var(--text); }
+  .palette button.nocol { background: var(--panel2); position: relative; overflow: hidden; }
+  .palette button.nocol::after { content: ""; position: absolute; left: 50%; top: 6px; bottom: 6px; width: 2px; background: var(--err); transform: rotate(45deg); }
 </style>
 </head>
 <body>
@@ -147,7 +152,7 @@
       <button id="playall" class="pri">▶︎ Speel alle laatste versies</button>
       <button id="refresh" title="Opnieuw laden">↻</button>
     </div>
-    <div class="sortbar">Sorteer
+    <div class="sortbar" aria-label="Sorteer">
       <div class="seg" id="sort">
         <button data-s="new">Nieuwste</button><button data-s="name">Naam</button><button data-s="color">Kleur</button>
       </div>
@@ -176,7 +181,7 @@
       <span class="nbox" id="tcur">0:00</span>
       <div class="ctrls" id="ctrls">
         <button id="prev" aria-label="Vorige">⏮</button>
-        <button id="back" aria-label="15 s terug">−15</button>
+        <button id="back" aria-label="15 s terug">-15</button>
         <button id="pp" aria-label="Afspelen/pauze">▶︎</button>
         <button id="fwd" aria-label="15 s vooruit">+15</button>
         <button id="next" aria-label="Volgende">⏭</button>
@@ -193,7 +198,6 @@
   <div class="panel">
     <div class="ptl"><span id="sheetTitle">Kleur</span><button id="sheetClose" aria-label="Sluiten">✕</button></div>
     <div class="palette" id="palette"></div>
-    <div class="foot"><button id="noColor">Geen kleur</button></div>
   </div>
 </div>
 <audio id="audio" preload="auto" playsinline></audio>
@@ -415,13 +419,12 @@ window.addEventListener("online", () => pushShared());
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && Object.values(dirty).some(Boolean)) pushShared(); });
 
 // ================= Kleuren (Ableton-palet) en sorteren =================
-const PALETTE = [
-  "#ff94a6","#ffa529","#cc9927","#f7f47c","#bffb00","#1aff2f","#25ffa8","#5cffe8","#8bc5ff","#5480e4","#92a7ff","#d86ce4","#e553a0","#ffffff",
-  "#ff3636","#f66c03","#99724b","#fff034","#87ff67","#3dc300","#00bfaf","#19e9ff","#10a4ee","#007dc0","#886ce4","#b677c6","#ff39d4","#d0d0d0",
-  "#e2675a","#ffa374","#d3ad71","#edffae","#d2e498","#bad074","#9bc48d","#d4fde1","#cdf1f8","#b9c1e3","#cdbbe4","#ae98e5","#e5dce1","#a9a9a9",
-  "#c6928b","#b78256","#99836a","#bfba69","#a6be00","#7db04d","#88c2ba","#9bb3c4","#85a5c2","#8393cc","#a595b5","#bf9fbe","#bc7196","#7b7b7b",
-  "#af3333","#a95131","#724f41","#dbc300","#85961f","#539f31","#0a9c8e","#236384","#1a2f96","#2f52a2","#624bad","#a34bad","#cc2e6e","#3c3c3c",
+const PALETTE = [   // felle kleuren uit Sebs Ableton-template
+  "#e552a1", "#ff39d5", "#f66c02", "#fff132", "#22ffa9", "#00c0ad",
+  "#10a3ef", "#037cbe", "#90a9ff", "#b677c5", "#f466ad",
 ];
+const PALETTE_NAMES = { "#e552a1": "roze", "#ff39d5": "magenta", "#f66c02": "oranje", "#fff132": "geel", "#22ffa9": "mint", "#00c0ad": "teal",
+  "#10a3ef": "lichtblauw", "#037cbe": "blauw", "#90a9ff": "lavendel", "#b677c5": "paars", "#f466ad": "zachtroze" };
 const colorOf = p => (store.meta[p.key] && store.meta[p.key].c) || null;
 function setColor(p, c) { store.meta[p.key] = { c, u: Date.now() }; scheduleSync("meta"); }
 function inkFor(hex) {
@@ -449,12 +452,12 @@ function openColorSheet(p) {
   sheetFor = p;
   $("sheetTitle").textContent = "Kleur voor " + p.name;
   const cur = colorOf(p);
-  $("palette").innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === cur ? "sel" : ""}" aria-label="kleur ${c}"></button>`).join("");
-  $("palette").querySelectorAll("button").forEach(b => b.onclick = () => pickColor(b.dataset.c));
+  $("palette").innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === cur ? "sel" : ""}" title="${PALETTE_NAMES[c] || c}" aria-label="${PALETTE_NAMES[c] || c}"></button>`).join("")
+    + `<button class="nocol${cur ? "" : " sel"}" data-c="" title="Geen kleur" aria-label="Geen kleur"></button>`;
+  $("palette").querySelectorAll("button").forEach(b => b.onclick = () => pickColor(b.dataset.c || null));
   $("sheet").classList.remove("hidden");
 }
 function pickColor(c) { if (sheetFor) { setColor(sheetFor, c); if (sortMode === "color") sortProjects(); render(); drawWave(); } $("sheet").classList.add("hidden"); }
-$("noColor").onclick = () => pickColor(null);
 $("sheetClose").onclick = () => $("sheet").classList.add("hidden");
 $("sheet").onclick = e => { if (e.target === $("sheet")) $("sheet").classList.add("hidden"); };
 
@@ -603,11 +606,12 @@ function render() {
   const ul = $("projects"); ul.innerHTML = "";
   projects.forEach((p, pi) => {
     const li = document.createElement("li");
-    li.className = "proj" + (openProjects.has(p.key) ? " open" : "");
     li.dataset.pi = pi;
     const fresh = Date.now() - p.latest.time < 3 * 86400000;
     const ns = notesFor(p.key), open = ns.filter(n => !n.done), done = ns.filter(n => n.done);
     const col = colorOf(p);
+    li.className = "proj" + (col ? " colored" : "") + (openProjects.has(p.key) ? " open" : "");
+    if (col) { li.style.setProperty("--tint", col); li.style.setProperty("--tink", inkFor(col)); }
     const noteHtml = n => {
       const otherVer = n.v !== p.latest.key;
       return `<div class="note${n.done ? " done" : ""}" data-id="${n.id}">
@@ -618,14 +622,12 @@ function render() {
     };
     li.innerHTML = `
       <div class="phead">
-        <div class="tname${col ? " colored" : ""}" style="${col ? `background:${col};color:${inkFor(col)}` : ""}">
-          <button class="play" aria-label="Speel ${esc(p.name)}"><span>▶</span></button>
-          <div style="min-width:0">
-            <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">NIEUW</span>' : ""}</div>
-            <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}</div>
-          </div>
+        <button class="play" aria-label="Speel ${esc(p.name)}"><span>▶</span></button>
+        <div class="pinfo">
+          <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">NIEUW</span>' : ""}</div>
+          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}</div>
         </div>
-        <button class="cbtn" title="Kleur kiezen"><i class="${col ? "" : "none"}" style="${col ? `background:${col}` : ""}"></i></button>
+        <button class="cbtn" title="Kleur kiezen" aria-label="Kleur kiezen"><i class="${col ? "" : "none"}" style="${col ? `background:${col}` : ""}"></i></button>
       </div>
       <div class="body">
         <div class="sect"><span>Notities</span>${done.length ? `<button class="tdone">${showDone.has(p.key) ? "verberg" : "toon"} ${done.length} afgevinkt</button>` : ""}</div>
@@ -732,41 +734,36 @@ function drawWave() {
   if (!r.width) return;
   if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
   const g = cv.getContext("2d"), W = cv.width, H = cv.height;
+  g.clearRect(0, 0, W, H);
   const p = curProject(), v = queue[qi];
-  const col = (p && colorOf(p)) || "#9a9da3";
-  const hh = Math.round(14 * dpr);                             // clip-kop
-  g.fillStyle = col; g.fillRect(0, 0, W, H);
-  g.fillStyle = shade(col, 0.82); g.fillRect(0, 0, W, hh);
-  g.fillStyle = "rgba(0,0,0,.75)"; g.fillRect(0, hh - dpr, W, dpr);
-  g.fillStyle = inkFor(shade(col, 0.82));
-  g.font = `600 ${10 * dpr}px -apple-system, system-ui, sans-serif`; g.textBaseline = "middle";
-  if (v) g.fillText(v.stem, 5 * dpr, hh / 2 + 0.5 * dpr);
+  const col = (p && colorOf(p)) || getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
   const d = dur(), pos = d ? audio.currentTime / d : 0;
-  const top = hh + 3 * dpr, mid = (top + H) / 2, half = (H - top) / 2 - 2 * dpr;
+  const top = 10 * dpr, mid = (top + H) / 2, half = (H - top) / 2 - dpr;
+  const bw = 2.5 * dpr, gap = 1.5 * dpr, n = Math.floor(W / (bw + gap));
+  const pill = (x, y, w, h) => { const rr = Math.min(w / 2, h / 2); g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, rr) : g.rect(x, y, w, h); g.fill(); };
   if (wave) {
     const pk = wave.peaks; let max = 1; for (const x of pk) if (x > max) max = x;
-    const n = Math.floor(W / dpr);                             // één staafje per CSS-pixel, zoals Ableton
     for (let i = 0; i < n; i++) {
       const a = Math.floor(i * pk.length / n), b = Math.max(a + 1, Math.floor((i + 1) * pk.length / n));
       let m = 0; for (let j = a; j < b; j++) if (pk[j] > m) m = pk[j];
-      const h = Math.max(dpr * 0.5, (m / max) * half), x = i * dpr;
-      g.fillStyle = x / W <= pos ? "rgba(0,0,0,.92)" : "rgba(0,0,0,.6)";
-      g.fillRect(x, mid - h, dpr, h * 2);
+      const h = Math.max(bw, (m / max) * half * 2), x = i * (bw + gap);
+      g.fillStyle = col; g.globalAlpha = (x + bw / 2) / W <= pos ? 1 : 0.32;
+      pill(x, mid - h / 2, bw, h);
     }
-  } else { g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, mid - dpr / 2, W, dpr); }
-  // gespeeld deel licht gedimd
-  if (d) { g.fillStyle = "rgba(0,0,0,.10)"; g.fillRect(0, hh, W * pos, H - hh); }
-  // notities als locators: driehoekje in de kop + dunne lijn
-  if (v && d) for (const n of notesFor(v.pkey)) {
-    if (n.done) continue;
-    const x = Math.round(Math.min(W - 6 * dpr, Math.max(0, n.t / d * W)));
-    g.globalAlpha = n.v === v.key ? 1 : 0.45;
-    g.fillStyle = "#111214";
-    g.beginPath(); g.moveTo(x, 2 * dpr); g.lineTo(x + 7 * dpr, hh / 2); g.lineTo(x, hh - 2 * dpr); g.closePath(); g.fill();
-    g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(x, hh, dpr, H - hh);
+    g.globalAlpha = 1;
+  } else {
+    g.fillStyle = col; g.globalAlpha = .32; pill(0, mid - 1.5 * dpr, W, 3 * dpr);
+    g.globalAlpha = 1; if (pos) pill(0, mid - 1.5 * dpr, W * pos, 3 * dpr);
+  }
+  // notities: bolletje boven de golf
+  if (v && d) for (const nt of notesFor(v.pkey)) {
+    if (nt.done) continue;
+    const x = Math.min(W - 4 * dpr, Math.max(4 * dpr, nt.t / d * W));
+    g.globalAlpha = nt.v === v.key ? 1 : 0.4;
+    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(x, 4 * dpr, 3.2 * dpr, 0, Math.PI * 2); g.fill();
     g.globalAlpha = 1;
   }
-  if (d) { g.fillStyle = "#ffffff"; g.fillRect(Math.round(pos * W) - dpr / 2, 0, Math.max(1, dpr), H); }
+  if (d) { g.fillStyle = "#ffffff"; pill(Math.round(pos * W) - dpr, top - 2 * dpr, 2 * dpr, H - top + 2 * dpr); }
 }
 let raf = 0;
 function tick() { drawWave(); raf = audio.paused ? 0 : requestAnimationFrame(tick); }
