@@ -70,7 +70,27 @@
   .ver { display: flex; justify-content: space-between; gap: 10px; padding: 8px 16px; font-size: 14px; cursor: pointer; border-radius: 10px; margin: 0 6px; }
   .ver:hover { background: rgba(255,255,255,.04); }
   .ver .vdate { color: var(--dim); white-space: nowrap; font-size: 13px; }
-  .ver.cur { color: var(--tint, var(--accent)); font-weight: 600; }
+  .ver.cur .vname { color: var(--tint, var(--accent)); font-weight: 600; }
+  .ver { align-items: center; }
+  .vmain { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .vname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vtag { font-size: 11px; color: var(--dim); background: rgba(255,255,255,.08); border-radius: 6px; padding: 1px 6px; margin-left: 6px; font-weight: 500; }
+  .ver .vdate { font-size: 12.5px; }
+  .vab { flex: none; padding: 5px 10px; font-size: 12px; border-radius: 14px; background: rgba(255,255,255,.08); }
+  .pacts { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 6px; }
+  .pacts button { font-size: 13px; padding: 7px 12px; border-radius: 16px; background: rgba(255,255,255,.08); font-weight: 500; }
+  .abrow { display: flex; gap: 6px; margin-top: 10px; background: rgba(0,0,0,.25); border-radius: 12px; padding: 3px; }
+  .abrow button { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; background: transparent; border-radius: 9px; padding: 6px 10px; color: var(--dim); font-weight: 500; font-size: 13px; }
+  .abrow button b { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.1); font-size: 12px; color: var(--text); }
+  .abrow button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .abrow button.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .abrow button.on b { background: var(--accent); color: var(--ink); }
+  .mlist { max-height: 50vh; overflow: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .mrow { display: flex; align-items: center; gap: 12px; background: transparent; text-align: left; padding: 10px 8px; border-radius: 10px; font-weight: 500; }
+  .mrow:hover { background: rgba(255,255,255,.06); }
+  .mrow i { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+  .mrow span { flex: 1; }
+  .mrow small { color: var(--dim); }
 
   /* notities (rond afvinken zoals Herinneringen) */
   .note { display: flex; align-items: flex-start; gap: 10px; padding: 7px 14px 7px 16px; }
@@ -160,7 +180,7 @@
     <ul class="projects" id="projects"></ul>
     <details>
       <summary>Technische info <span class="sync" id="sync"></span></summary>
-      <div class="hint">Sneltoetsen op de Mac: spatie = afspelen/pauze, N = notitie, ← → = 5 s.</div>
+      <div class="hint">Sneltoetsen op de Mac: spatie = afspelen/pauze, N = notitie, B = wissel A/B, ← → = 5 s.</div>
       <div class="row" style="margin:10px 0">
         <button id="logout">Ontkoppel Dropbox</button>
       </div>
@@ -176,6 +196,7 @@
       <button id="shownotes" title="Notities van dit project tonen">Notities</button>
       <button id="addnote" class="pri" title="Notitie op dit moment (N)">＋ Notitie</button>
     </div>
+    <div class="abrow hidden" id="abrow"></div>
     <div class="wave" id="wave"><canvas id="cv"></canvas><div class="wmsg" id="wmsg"></div></div>
     <div class="transport">
       <span class="nbox" id="tcur">0:00</span>
@@ -197,7 +218,7 @@
 <div class="sheet hidden" id="sheet">
   <div class="panel">
     <div class="ptl"><span id="sheetTitle">Kleur</span><button id="sheetClose" aria-label="Sluiten">✕</button></div>
-    <div class="palette" id="palette"></div>
+    <div id="sheetBody"></div>
   </div>
 </div>
 <audio id="audio" preload="auto" playsinline></audio>
@@ -256,17 +277,46 @@ function groupFiles(entries) {
     v.formats = v.files.map(f => ext(f.name).toUpperCase()).join(" + ");
     v.key = v.stem.toLowerCase();
   }
-  const projects = new Map();
+  // 1) automatische projecten uit de bestandsnaam
+  const auto = new Map();
   for (const v of versions.values()) {
     const name = projectName(v.stem), key = name.toLowerCase();
-    if (!projects.has(key)) projects.set(key, { name, key, versions: [] });
-    projects.get(key).versions.push(v);
-    v.pkey = key;
+    if (!auto.has(key)) auto.set(key, { autoName: name, versions: [] });
+    auto.get(key).versions.push(v);
+    v.akey = key;
+  }
+  autoKeys = new Set(auto.keys());
+  // 2) samenvoegingen en eigen namen uit meta.json toepassen
+  const projects = new Map();
+  for (const [akey, a] of auto) {
+    const key = resolveKey(akey);
+    if (!projects.has(key)) projects.set(key, { key, name: "", versions: [], sources: [] });
+    const p = projects.get(key);
+    p.versions.push(...a.versions);
+    p.sources.push({ akey, name: a.autoName, n: a.versions.length });
+    for (const v of a.versions) { v.pkey = key; v.fromName = akey === key ? null : a.autoName; }
   }
   const list = [...projects.values()];
-  for (const p of list) { p.versions.sort((a, b) => b.time - a.time); p.latest = p.versions[0]; }
+  for (const p of list) {
+    p.versions.sort((a, b) => b.time - a.time); p.latest = p.versions[0];
+    const own = p.sources.find(x => x.akey === p.key);
+    p.autoName = own ? own.name : p.sources[0].name;
+    p.name = (store.meta[p.key] && store.meta[p.key].name) || p.autoName;
+  }
   list.sort((a, b) => b.latest.time - a.latest.time);
   return list;
+}
+
+let autoKeys = new Set();
+// volg 'samengevoegd met' (meta.into), zonder rondjes, en alleen naar projecten die bestaan
+function resolveKey(k) {
+  const seen = new Set([k]);
+  let cur = k;
+  for (;;) {
+    const m = store.meta[cur], nx = m && m.into;
+    if (!nx || seen.has(nx) || !autoKeys.has(nx)) return cur;
+    seen.add(nx); cur = nx;
+  }
 }
 
 // ================= Dropbox =================
@@ -426,7 +476,8 @@ const PALETTE = [   // felle kleuren uit Sebs Ableton-template
 const PALETTE_NAMES = { "#e552a1": "roze", "#ff39d5": "magenta", "#f66c02": "oranje", "#fff132": "geel", "#22ffa9": "mint", "#00c0ad": "teal",
   "#10a3ef": "lichtblauw", "#037cbe": "blauw", "#90a9ff": "lavendel", "#b677c5": "paars", "#f466ad": "zachtroze" };
 const colorOf = p => (store.meta[p.key] && store.meta[p.key].c) || null;
-function setColor(p, c) { store.meta[p.key] = { c, u: Date.now() }; scheduleSync("meta"); }
+function setMeta(key, patch) { store.meta[key] = { ...(store.meta[key] || {}), ...patch, u: Date.now() }; scheduleSync("meta"); }
+function setColor(p, c) { setMeta(p.key, { c }); }
 function inkFor(hex) {
   if (!hex) return "#f1f2f4";
   const n = parseInt(hex.slice(1), 16), r = n >> 16 & 255, g = n >> 8 & 255, b = n & 255;
@@ -452,6 +503,7 @@ function openColorSheet(p) {
   sheetFor = p;
   $("sheetTitle").textContent = "Kleur voor " + p.name;
   const cur = colorOf(p);
+  $("sheetBody").innerHTML = '<div class="palette" id="palette"></div>';
   $("palette").innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === cur ? "sel" : ""}" title="${PALETTE_NAMES[c] || c}" aria-label="${PALETTE_NAMES[c] || c}"></button>`).join("")
     + `<button class="nocol${cur ? "" : " sel"}" data-c="" title="Geen kleur" aria-label="Geen kleur"></button>`;
   $("palette").querySelectorAll("button").forEach(b => b.onclick = () => pickColor(b.dataset.c || null));
@@ -459,15 +511,100 @@ function openColorSheet(p) {
 }
 function pickColor(c) { if (sheetFor) { setColor(sheetFor, c); if (sortMode === "color") sortProjects(); render(); drawWave(); } $("sheet").classList.add("hidden"); }
 $("sheetClose").onclick = () => $("sheet").classList.add("hidden");
+function openSheet(title, html) { $("sheetTitle").textContent = title; $("sheetBody").innerHTML = html; $("sheet").classList.remove("hidden"); }
+const closeSheet = () => $("sheet").classList.add("hidden");
+
+// ================= Hernoemen en samenvoegen =================
+let allFiles = [];
+function regroup() {
+  const keyOf = v => v && v.key;
+  const qKeys = queue.map(keyOf), cur = keyOf(queue[qi]);
+  const abK = ab && { a: keyOf(ab.a), b: keyOf(ab.b), side: ab.side };
+  projects = groupFiles(allFiles); sortProjects();
+  const byKey = new Map(); projects.forEach(p => p.versions.forEach(v => byKey.set(v.key, v)));
+  queue = qKeys.map(k => byKey.get(k)).filter(Boolean);
+  qi = Math.max(0, queue.findIndex(v => v.key === cur));
+  if (abK && byKey.get(abK.a) && byKey.get(abK.b)) ab = { a: byKey.get(abK.a), b: byKey.get(abK.b), side: abK.side, pkey: byKey.get(abK.a).pkey };
+  else ab = null;
+  render(); renderAB(); drawWave();
+  const cp = curProject(); if (cp) $("ptitle").textContent = cp.name;
+}
+function openRename(p) {
+  openSheet("Naam wijzigen", `
+    <input id="rnInput" value="${esc(p.name)}" autocomplete="off" enterkeyhint="done">
+    <div class="hint">Automatisch herkend als “${esc(p.autoName)}”. Nieuwe bounces met die naam komen hier ook terecht.</div>
+    <div class="row" style="margin-top:14px; justify-content:space-between">
+      ${p.name !== p.autoName ? '<button id="rnReset">Automatische naam</button>' : "<span></span>"}
+      <button id="rnSave" class="pri">Bewaar</button>
+    </div>`);
+  const inp = $("rnInput"); inp.focus(); inp.select();
+  const save = () => { const t = inp.value.trim(); setMeta(p.key, { name: t && t !== p.autoName ? t : null }); closeSheet(); regroup(); };
+  $("rnSave").onclick = save;
+  inp.onkeydown = e => { if (e.key === "Enter") save(); };
+  if ($("rnReset")) $("rnReset").onclick = () => { setMeta(p.key, { name: null }); closeSheet(); regroup(); };
+}
+function openMerge(p) {
+  const others = projects.filter(x => x !== p).sort((a, b) => a.name.localeCompare(b.name, "nl", { numeric: true }));
+  openSheet("Voeg “" + p.name + "” samen met…", `
+    <div class="hint" style="margin:-8px 0 10px">De versies en notities van ${esc(p.name)} gaan naar het project dat je kiest. Je kunt dit later weer losmaken.</div>
+    <input id="mgFilter" placeholder="Zoek project" autocomplete="off">
+    <div class="mlist" id="mgList">${others.map(o => `
+      <button class="mrow" data-k="${esc(o.key)}"><i style="background:${colorOf(o) || "var(--nocolor)"}"></i><span>${esc(o.name)}</span><small>${o.versions.length} versie${o.versions.length > 1 ? "s" : ""}</small></button>`).join("")}
+    </div>`);
+  $("mgList").querySelectorAll(".mrow").forEach(b => b.onclick = () => {
+    const target = projects.find(x => x.key === b.dataset.k);
+    setMeta(p.key, { into: target.key });
+    if (!colorOf(target) && colorOf(p)) setColor(target, colorOf(p));
+    openProjects.clear(); openProjects.add(target.key);
+    closeSheet(); regroup();
+    status("“" + p.name + "” zit nu in “" + target.name + "”", "ok");
+  });
+  $("mgFilter").oninput = e => { const q = e.target.value.toLowerCase(); $("mgList").querySelectorAll(".mrow").forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? "" : "none"); };
+}
+function unmerge(akey) { setMeta(akey, { into: null }); regroup(); }
+
+// ================= A/B vergelijken =================
+let ab = null;     // { pkey, a, b, side: "a" | "b" }
+function setupAB(v) {
+  const p = projects.find(x => x.key === v.pkey);
+  if (!p || p.versions.length < 2) { ab = null; return; }
+  if (ab && ab.pkey === v.pkey && (ab.a === v || ab.b === v)) { ab.side = ab.a === v ? "a" : "b"; return; }
+  const i = p.versions.indexOf(v);
+  ab = { pkey: v.pkey, a: v, b: p.versions[i + 1] || p.versions[i - 1], side: "a" };
+}
+function renderAB() {
+  const box = $("abrow");
+  if (!ab || !queue[qi] || queue[qi].pkey !== ab.pkey) { box.classList.add("hidden"); return; }
+  box.classList.remove("hidden");
+  const lab = (side, v) => `<button data-side="${side}" class="${ab.side === side ? "on" : ""}"><b>${side.toUpperCase()}</b><span>${esc(v.stem)}</span></button>`;
+  box.innerHTML = lab("a", ab.a) + lab("b", ab.b);
+  box.querySelectorAll("button").forEach(b => b.onclick = () => switchAB(b.dataset.side));
+}
+async function switchAB(side) {
+  if (!ab) return;
+  side = side || (ab.side === "a" ? "b" : "a");
+  if (side === ab.side) return;
+  ab.side = side;
+  const t = audio.currentTime, playing = !audio.paused;
+  queue[qi] = ab[side];
+  await loadCurrent(playing, t);
+}
+function compareWith(p, v) {
+  const cur = queue[qi] && queue[qi].pkey === p.key ? queue[qi] : p.latest;
+  if (cur === v) return;
+  ab = { pkey: p.key, a: cur, b: v, side: "a" };
+  if (queue[qi] !== cur) { queue = [cur]; qi = 0; loadCurrent(true); } else renderAB();
+}
+
 $("sheet").onclick = e => { if (e.target === $("sheet")) $("sheet").classList.add("hidden"); };
 
 // ================= Notities =================
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function notesFor(pkey) {
-  return Object.values(store.notes).filter(n => n.p === pkey && !n.del).sort((a, b) => a.t - b.t);
+  return Object.values(store.notes).filter(n => !n.del && resolveKey(n.p) === pkey).sort((a, b) => a.t - b.t);
 }
 function addNote(v, t, text) {
-  const n = { id: newId(), p: v.pkey, v: v.key, vs: v.stem, t: Math.round(t * 10) / 10, text, done: false, u: Date.now() };
+  const n = { id: newId(), p: v.akey, v: v.key, vs: v.stem, t: Math.round(t * 10) / 10, text, done: false, u: Date.now() };
   store.notes[n.id] = n; scheduleSync("notes");
   return n;
 }
@@ -634,7 +771,18 @@ function render() {
         ${open.length ? open.map(noteHtml).join("") : `<div class="empty">Nog geen open notities. Speel af en tik op ＋ Notitie.</div>`}
         ${showDone.has(p.key) ? done.map(noteHtml).join("") : ""}
         <div class="sect"><span>Versies</span></div>
-        ${p.versions.map((v, vi) => `<div class="ver" data-vi="${vi}"><span>${esc(v.stem)}</span><span class="vdate">${fmtDate(v.time)} · ${v.formats}</span></div>`).join("")}
+        ${p.versions.map((v, vi) => {
+          const nv = ns.filter(n => n.v === v.key && !n.done).length;
+          return `<div class="ver" data-vi="${vi}">
+            <div class="vmain"><span class="vname">${esc(v.stem)}${vi === 0 ? '<span class="vtag">nieuwste</span>' : ""}</span>
+              <span class="vdate">${fmtDate(v.time)} · ${v.formats}${nv ? ` · ${nv} open` : ""}${v.fromName ? ` · uit ${esc(v.fromName)}` : ""}</span></div>
+            ${p.versions.length > 1 ? `<button class="vab" data-vi="${vi}" title="Vergelijk A/B met wat nu speelt">A/B</button>` : ""}
+          </div>`; }).join("")}
+        <div class="pacts">
+          <button class="act-rename">Naam wijzigen</button>
+          <button class="act-merge">Samenvoegen…</button>
+          ${p.sources.filter(x => x.akey !== p.key).map(x => `<button class="act-unmerge" data-a="${esc(x.akey)}" title="Weer een los project maken">${esc(x.name)} losmaken</button>`).join("")}
+        </div>
       </div>`;
     li.querySelector(".play").onclick = ev => {
       ev.stopPropagation();
@@ -644,6 +792,10 @@ function render() {
     li.querySelector(".cbtn").onclick = ev => { ev.stopPropagation(); openColorSheet(p); };
     li.querySelector(".phead").onclick = () => toggleProject(p.key);
     li.querySelectorAll(".ver").forEach(el => el.onclick = () => playQueue([p.versions[+el.dataset.vi]], 0));
+    li.querySelectorAll(".vab").forEach(el => el.onclick = ev => { ev.stopPropagation(); compareWith(p, p.versions[+el.dataset.vi]); });
+    li.querySelector(".act-rename").onclick = () => openRename(p);
+    li.querySelector(".act-merge").onclick = () => openMerge(p);
+    li.querySelectorAll(".act-unmerge").forEach(el => el.onclick = () => unmerge(el.dataset.a));
     const td = li.querySelector(".tdone");
     if (td) td.onclick = () => { showDone.has(p.key) ? showDone.delete(p.key) : showDone.add(p.key); render(); };
     li.querySelectorAll(".note").forEach(el => {
@@ -694,8 +846,9 @@ const audio = $("audio");
 let queue = [], qi = 0, wave = null;
 async function playQueue(list, start) { queue = list; qi = start; await loadCurrent(true); }
 function curProject() { const v = queue[qi]; return v && projects.find(p => p.key === v.pkey); }
-async function loadCurrent(autoplay) {
+async function loadCurrent(autoplay, startAt) {
   const v = queue[qi]; if (!v) return;
+  setupAB(v); renderAB();
   const proj = curProject();
   $("player").classList.remove("hidden");
   $("ptitle").textContent = proj ? proj.name : v.stem;
@@ -705,6 +858,10 @@ async function loadCurrent(autoplay) {
   wave = null; drawWave();
   try {
     audio.src = await tempLink(v.play);
+    if (startAt > 0) {          // A/B: zelfde plek in de andere versie
+      await new Promise(ok => { const t = setTimeout(ok, 8000); audio.addEventListener("loadedmetadata", () => { clearTimeout(t); ok(); }, { once: true }); });
+      audio.currentTime = Math.min(startAt, Math.max(0, (audio.duration || startAt) - 0.2));
+    }
     if ("mediaSession" in navigator)
       navigator.mediaSession.metadata = new MediaMetadata({ title: proj ? proj.name : v.stem, artist: v.stem, album: "Bouncer" });
     if (autoplay) await audio.play();
@@ -832,6 +989,7 @@ document.addEventListener("keydown", e => {
   if (!queue[qi]) return;
   if (e.code === "Space") { e.preventDefault(); audio.paused ? audio.play() : audio.pause(); }
   else if (e.key === "n" || e.key === "N") { e.preventDefault(); openComposer(); }
+  else if (e.key === "b" || e.key === "B") { e.preventDefault(); switchAB(); }
   else if (e.key === "ArrowLeft") audio.currentTime = Math.max(0, audio.currentTime - 5);
   else if (e.key === "ArrowRight") audio.currentTime = Math.min(dur(), audio.currentTime + 5);
 });
@@ -842,7 +1000,7 @@ async function loadLibrary() {
   root = await findFolder();
   LS.set("path", root);
   const [files] = await Promise.all([listAudio(root), pullShared()]);
-  projects = groupFiles(files); sortProjects();
+  allFiles = files; projects = groupFiles(files); sortProjects();
   $("lib").classList.remove("hidden");
   $("sub").textContent = root.split("/").slice(-2).join(" / ");
   render();
@@ -883,7 +1041,7 @@ function demoWav(freq, secs) {   // 24-bit stereo test-WAV met wisselend volume,
     const names = [["Allpass 3 2026-12-13 1610.wav", 2], ["Allpass 2.wav", 50], ["ID Riff 3.wav", 5], ["ID Riff 3 V2 mix.wav", 1],
       ["Collide 26 Demo.wav", 300], ["Bohla Groove V11 Demo.wav", 30], ["Bohla Groove V10 Demo.wav", 200]];
     const files = names.map(([name, h], i) => ({ name, client_modified: new Date(now - h * H).toISOString(), _link: demoWav(110 + i * 55, 40), content_hash: "demo" + i }));
-    projects = groupFiles(files); sortProjects();
+    allFiles = files; projects = groupFiles(files); sortProjects();
     $("lib").classList.remove("hidden"); $("sub").textContent = "Demo (nep-bestanden, testtonen; notities alleen lokaal)";
     render(); status(projects.length + " projecten (demo)", "ok");
     return;
