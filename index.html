@@ -292,6 +292,9 @@ const stem = n => n.replace(/\.[^.]+$/, "");
 const ext = n => (n.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase();
 function projectName(file) {
   let s = file.replace(AUDIO_RE, "").replace(/\s*\(\d+\)$/, "");
+  s = s.replace(/\s*\[[^\]]*\]\s*$/, "");                  // Live-opnamenaam "[2020-07-02 182024]"
+  s = s.replace(/^\d{2}\s+(?=\S)/, "");                      // tracknummer vooraan: "03 Humanism"
+  s = s.replace(/\s+v?\d{1,2}\s*\([^)]*\)\s*$/i, "");        // "Polyfreak V6 (Thunderpope)"
   s = s.replace(/[ _-]*(19|20)\d\d[-_. ]?\d\d[-_. ]?\d\d([ _-]?\d{4})?/g, "");
   const t = s.trim().split(/[ _]+/);
   while (t.length > 1) {
@@ -1124,7 +1127,7 @@ window.addEventListener("offline", () => render());
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios && !standalone) $("installhint").innerHTML = "Tip: tik in Safari op <b>Deel → Zet op beginscherm</b>. Dan opent Bouncer als app en bewaart iOS je offline bounces beter. In die app koppel je Dropbox één keer opnieuw.";
 })();
-const BUILD = "2026-12-13c";
+const BUILD = "2026-12-14a";
 let lastCheck = 0;
 async function checkUpdate() {
   if (DEMO || !navigator.onLine || Date.now() - lastCheck < 60000) return;
