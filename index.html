@@ -113,6 +113,31 @@
   .ndel:hover { color: var(--err); }
   .empty { color: var(--dim); font-size: 14px; padding: 4px 16px 8px; }
 
+  /* kleurlabels: lijst in het kleurvenster, filterbalk en groepskoppen */
+  .clist { display: flex; flex-direction: column; gap: 2px; max-height: 68vh; overflow: auto; margin: 0 -6px; }
+  .crow { display: flex; align-items: center; gap: 12px; padding: 5px 8px; border-radius: 10px; cursor: pointer; min-height: 38px; }
+  .crow:hover { background: rgba(255,255,255,.05); }
+  .crow i { width: 26px; height: 26px; border-radius: 50%; flex: none; }
+  .crow span { flex: 1; font-weight: 500; }
+  .crow span.dimname { color: var(--dim); font-weight: 400; }
+  .crow small { color: var(--dim); min-width: 1.5em; text-align: right; }
+  .crow b { color: var(--accent); width: 1em; text-align: center; }
+  .crow input { flex: 1; padding: 9px 12px; }
+  .crow .nocoli { background: var(--panel2); position: relative; overflow: hidden; }
+  .crow .nocoli::after { content: ""; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; background: var(--err); transform: rotate(45deg); }
+  .fbar { display: flex; gap: 6px; overflow-x: auto; margin: -4px -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
+  .fbar::-webkit-scrollbar { display: none; }
+  .fbar:empty { display: none; }
+  .fchip { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 6px 12px; border-radius: 16px; background: var(--box); color: var(--text); font-weight: 500; }
+  .fchip.on { background: var(--text); color: var(--bg); }
+  .fchip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .fchip small { opacity: .6; font-size: 12px; }
+  .fchip.fedit { color: var(--dim); }
+  .ghead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--dim); padding: 10px 6px 6px; }
+  .ghead i { width: 10px; height: 10px; border-radius: 50%; }
+  .ghead small { font-weight: 500; opacity: .8; }
+  .lbl { font-weight: 600; color: var(--tint, var(--text)); }
+
   /* briefing uit de triage-Excel */
   .brief { margin: 2px 12px 8px; padding: 9px 12px 11px; border-radius: 12px; background: rgba(255,255,255,.05);
     border-left: 3px solid var(--tint, var(--accent)); }
@@ -205,6 +230,7 @@
         <button data-s="new">Nieuwste</button><button data-s="name">Naam</button><button data-s="color">Kleur</button>
       </div>
     </div>
+    <div class="fbar" id="fbar"></div>
     <ul class="projects" id="projects"></ul>
     <section class="card offcard">
       <div class="offrow">
@@ -461,6 +487,7 @@ const KINDS = {
   notes: { wrap: "notes", merge: mergeById },
   peaks: { wrap: "peaks", merge: (a, b) => ({ ...b, ...a }) },
   meta:  { wrap: "projects", merge: mergeById },
+  labels: { wrap: "labels", merge: mergeById },       // eigen namen per kleur (stijl, album, release…)
 };
 const store = {}, dirty = {};
 const savedDirty = LS.json("dirty", {});
@@ -519,6 +546,34 @@ const PALETTE = [   // felle kleuren uit Sebs Ableton-template
 ];
 const PALETTE_NAMES = { "#ff2d2d": "rood", "#e552a1": "roze", "#ff39d5": "magenta", "#f66c02": "oranje", "#fff132": "geel", "#22ffa9": "mint", "#00c0ad": "teal",
   "#10a3ef": "lichtblauw", "#037cbe": "blauw", "#90a9ff": "lavendel", "#b677c5": "paars", "#f466ad": "zachtroze" };
+const labelOf = c => (c && store.labels[c] && store.labels[c].name) || "";
+const labelName = c => labelOf(c) || PALETTE_NAMES[c] || "eigen kleur";
+function setLabel(c, name) {
+  name = (name || "").trim();
+  if (name === labelOf(c)) return;
+  store.labels[c] = { id: c, name, u: Date.now() };
+  scheduleSync("labels");
+}
+function activeFilter() {
+  const f = LS.get("filter");
+  return f && projects.some(p => colorOf(p) === f) ? f : null;
+}
+const visibleProjects = () => { const f = activeFilter(); return f ? projects.filter(p => colorOf(p) === f) : projects; };
+function renderFilterBar() {
+  const fb = $("fbar"), f = activeFilter();
+  const used = [...new Set(projects.map(colorOf).filter(Boolean))]
+    .sort((a, b) => (PALETTE.indexOf(a) + 1 || 99) - (PALETTE.indexOf(b) + 1 || 99));
+  $("playall").textContent = f ? "▶︎ Speel “" + labelName(f) + "”" : "▶︎ Speel alle laatste versies";
+  if (!used.length) { fb.innerHTML = ""; return; }
+  const n = c => projects.filter(p => colorOf(p) === c).length;
+  fb.innerHTML = `<button class="fchip${f ? "" : " on"}" data-c="">Alle</button>`
+    + used.map(c => `<button class="fchip${f === c ? " on" : ""}" data-c="${c}"><i style="background:${c}"></i>${esc(labelName(c))}<small>${n(c)}</small></button>`).join("")
+    + `<button class="fchip fedit" title="Namen van je kleuren aanpassen">✎ Namen</button>`;
+  fb.querySelectorAll(".fchip[data-c]").forEach(b => b.onclick = () => {
+    LS.set("filter", b.dataset.c && b.dataset.c !== f ? b.dataset.c : null); render();
+  });
+  fb.querySelector(".fedit").onclick = () => openColorSheet(null, true);
+}
 const colorOf = p => (store.meta[p.key] && store.meta[p.key].c) || null;
 function setMeta(key, patch) { store.meta[key] = { ...(store.meta[key] || {}), ...patch, u: Date.now() }; scheduleSync("meta"); }
 function setColor(p, c) { setMeta(p.key, { c }); }
@@ -543,14 +598,33 @@ function sortProjects() {
 }
 document.querySelectorAll("#sort button").forEach(b => b.onclick = () => { sortMode = b.dataset.s; LS.set("sort", sortMode); sortProjects(); render(); });
 let sheetFor = null;
-function openColorSheet(p) {
+function openColorSheet(p, edit) {
   sheetFor = p;
-  $("sheetTitle").textContent = "Kleur voor " + p.name;
-  const cur = colorOf(p);
-  $("sheetBody").innerHTML = '<div class="palette" id="palette"></div>';
-  $("palette").innerHTML = PALETTE.map(c => `<button data-c="${c}" style="background:${c}" class="${c === cur ? "sel" : ""}" title="${PALETTE_NAMES[c] || c}" aria-label="${PALETTE_NAMES[c] || c}"></button>`).join("")
-    + `<button class="nocol${cur ? "" : " sel"}" data-c="" title="Geen kleur" aria-label="Geen kleur"></button>`;
-  $("palette").querySelectorAll("button").forEach(b => b.onclick = () => pickColor(b.dataset.c || null));
+  const editing = !!edit || !p, cur = p ? colorOf(p) : null;
+  const n = c => projects.filter(x => colorOf(x) === c).length;
+  $("sheetTitle").textContent = editing ? "Namen van je kleuren" : "Kleur voor " + p.name;
+  $("sheetBody").innerHTML = `
+    ${editing ? '<div class="hint" style="margin:-8px 0 12px">Geef een kleur de naam van een stijl, album of release. De namen gelden op al je apparaten; leeg laten mag.</div>' : ""}
+    <div class="clist" id="clist">
+      ${PALETTE.map(c => editing
+        ? `<div class="crow"><i style="background:${c}"></i><input data-c="${c}" value="${esc(labelOf(c))}" placeholder="${esc(PALETTE_NAMES[c])}" autocomplete="off" enterkeyhint="next" aria-label="Naam voor ${esc(PALETTE_NAMES[c])}"><small>${n(c) || ""}</small></div>`
+        : `<div class="crow" data-c="${c}"><i style="background:${c}"></i><span class="${labelOf(c) ? "" : "dimname"}">${esc(labelName(c))}</span><small>${n(c) || ""}</small><b>${c === cur ? "✓" : ""}</b></div>`).join("")}
+      ${editing ? "" : `<div class="crow" data-c=""><i class="nocoli"></i><span class="dimname">Geen kleur</span><small></small><b>${cur ? "" : "✓"}</b></div>`}
+    </div>
+    <div class="row" style="margin-top:14px; justify-content:${editing ? "flex-end" : "space-between"}">
+      ${editing ? '<button id="clDone" class="pri">Klaar</button>' : '<button id="clEdit">✎ Namen bewerken</button><span></span>'}
+    </div>`;
+  if (editing) {
+    const ins = [...$("clist").querySelectorAll("input")];
+    ins.forEach((inp, i) => {
+      inp.onchange = () => { setLabel(inp.dataset.c, inp.value); render(); };
+      inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); inp.onchange(); (ins[i + 1] || inp).focus(); if (!ins[i + 1]) inp.blur(); } };
+    });
+    $("clDone").onclick = () => { ins.forEach(inp => setLabel(inp.dataset.c, inp.value)); render(); p ? openColorSheet(p) : closeSheet(); };
+  } else {
+    $("clist").querySelectorAll(".crow").forEach(r => r.onclick = () => pickColor(r.dataset.c || null));
+    $("clEdit").onclick = () => openColorSheet(p, true);
+  }
   $("sheet").classList.remove("hidden");
 }
 function pickColor(c) { if (sheetFor) { setColor(sheetFor, c); if (sortMode === "color") sortProjects(); render(); drawWave(); } $("sheet").classList.add("hidden"); }
@@ -787,7 +861,18 @@ function ago(t) {
 }
 function render() {
   const ul = $("projects"); ul.innerHTML = "";
+  renderFilterBar();
+  const flt = activeFilter();
+  let lastCol;
   projects.forEach((p, pi) => {
+    if (flt && colorOf(p) !== flt) return;
+    if (sortMode === "color" && !flt && (colorOf(p) || "") !== lastCol) {
+      lastCol = colorOf(p) || "";
+      const h = document.createElement("li"), c = lastCol;
+      h.className = "ghead";
+      h.innerHTML = `<i style="background:${c || "var(--nocolor)"}"></i><span>${esc(c ? labelName(c) : "Zonder kleur")}</span><small>${projects.filter(x => (colorOf(x) || "") === c).length}</small>`;
+      ul.appendChild(h);
+    }
     const li = document.createElement("li");
     li.dataset.pi = pi;
     const fresh = Date.now() - p.latest.time < 3 * 86400000;
@@ -809,7 +894,7 @@ function render() {
         <button class="play" aria-label="Speel ${esc(p.name)}"><span>▶</span></button>
         <div class="pinfo">
           <div class="pname">${esc(p.name)}${fresh ? '<span class="badge">NIEUW</span>' : ""}</div>
-          <div class="pmeta">${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}${br && briefText(br).length ? ' · <span class="bmark">brief</span>' : ""}${isOffline(p.latest.play) ? ' · <span class="offl">↓ offline</span>' : wantOffline(p) ? " · ↓ wacht" : ""}</div>
+          <div class="pmeta">${labelOf(col) ? `<span class="lbl">${esc(labelOf(col))}</span> · ` : ""}${ago(p.latest.time)} · ${p.versions.length} versie${p.versions.length > 1 ? "s" : ""}${open.length ? ` · <span class="openn">${open.length} open</span>` : ""}${done.length ? ` · ${done.length} ✓` : ""}${br && briefText(br).length ? ' · <span class="bmark">brief</span>' : ""}${isOffline(p.latest.play) ? ' · <span class="offl">↓ offline</span>' : wantOffline(p) ? " · ↓ wacht" : ""}</div>
         </div>
         <button class="cbtn" title="Kleur kiezen" aria-label="Kleur kiezen"><i class="${col ? "" : "none"}" style="${col ? `background:${col}` : ""}"></i></button>
       </div>
@@ -837,7 +922,7 @@ function render() {
     li.querySelector(".play").onclick = ev => {
       ev.stopPropagation();
       if (queue[qi] && p.versions.includes(queue[qi])) { audio.paused ? audio.play() : audio.pause(); return; }
-      playQueue(projects.map(x => x.latest), pi);
+      { const vis = visibleProjects(); playQueue(vis.map(x => x.latest), vis.indexOf(p)); }
     };
     li.querySelector(".cbtn").onclick = ev => { ev.stopPropagation(); openColorSheet(p); };
     li.querySelector(".phead").onclick = () => toggleProject(p.key);
@@ -1035,7 +1120,7 @@ if ("mediaSession" in navigator) {
   set("seekforward", d => audio.currentTime = audio.currentTime + (d.seekOffset || 15));
   set("seekto", d => { audio.currentTime = d.seekTime; });
 }
-$("playall").onclick = () => projects.length && playQueue(projects.map(p => p.latest), 0);
+$("playall").onclick = () => { const vis = visibleProjects(); if (vis.length) playQueue(vis.map(p => p.latest), 0); };
 // sneltoetsen (Mac)
 document.addEventListener("keydown", e => {
   const t = e.target; if (t.isContentEditable || /INPUT|TEXTAREA/.test(t.tagName) || e.metaKey || e.ctrlKey) return;
@@ -1127,7 +1212,7 @@ window.addEventListener("offline", () => render());
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (ios && !standalone) $("installhint").innerHTML = "Tip: tik in Safari op <b>Deel → Zet op beginscherm</b>. Dan opent Bouncer als app en bewaart iOS je offline bounces beter. In die app koppel je Dropbox één keer opnieuw.";
 })();
-const BUILD = "2026-12-14a";
+const BUILD = "2026-12-14b";
 let lastCheck = 0;
 async function checkUpdate() {
   if (DEMO || !navigator.onLine || Date.now() - lastCheck < 60000) return;
